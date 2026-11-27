@@ -48,9 +48,9 @@ Bookmaker mirrors the active pack total into `profiles.audit_credits`.
 | Action | Cost |
 | --- | --- |
 | Outline / title / chapter structure | 0 (still logged for idempotency) |
-| Short manuscript (1,500–3,000 words, 3–5 chapters) | 2 |
-| Medium manuscript (4,000–7,000 words, 6–10 chapters) | 4 |
-| Long manuscript (8,000–12,000 words, 10–15 chapters) | 6 |
+| Short manuscript (3,000–6,000 words, 3–5 chapters) | 2 |
+| Medium manuscript (8,000–14,000 words, 6–10 chapters) | 4 |
+| Long manuscript (16,000–24,000 words, 10–15 chapters) | 6 |
 | Full-book regeneration | Same as the book length |
 | Rewrite one chapter | 1 |
 | Refresh one visual block | 1 |

@@ -394,8 +394,8 @@ export const LENGTHS: Record<BookLength, LengthOption> = {
   short: {
     key: "short",
     label: "Short",
-    range: "1,500–3,000 words",
-    words: [1500, 3000],
+    range: "3,000–6,000 words",
+    words: [3000, 6000],
     chapters: [3, 5],
     chapterTarget: 4,
     credits: 2,
@@ -405,8 +405,8 @@ export const LENGTHS: Record<BookLength, LengthOption> = {
   medium: {
     key: "medium",
     label: "Medium",
-    range: "4,000–7,000 words",
-    words: [4000, 7000],
+    range: "8,000–14,000 words",
+    words: [8000, 14000],
     chapters: [6, 10],
     chapterTarget: 8,
     credits: 4,
@@ -416,8 +416,8 @@ export const LENGTHS: Record<BookLength, LengthOption> = {
   long: {
     key: "long",
     label: "Long",
-    range: "8,000–12,000 words",
-    words: [8000, 12000],
+    range: "16,000–24,000 words",
+    words: [16000, 24000],
     chapters: [10, 15],
     chapterTarget: 12,
     credits: 6,

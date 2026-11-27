@@ -34,10 +34,12 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+// Total manuscript word budgets. Doubled from 2,400 / 5,500 / 10,000 while
+// keeping the same chapter counts and credit prices.
 const LENGTHS = {
-  short: { label: "Short guide", chapters: 4, minChapters: 3, maxChapters: 5, words: 2400, credits: 2 },
-  medium: { label: "Medium book", chapters: 8, minChapters: 6, maxChapters: 10, words: 5500, credits: 4 },
-  long: { label: "Long book", chapters: 12, minChapters: 10, maxChapters: 15, words: 10000, credits: 6 },
+  short: { label: "Short guide", chapters: 4, minChapters: 3, maxChapters: 5, words: 4800, credits: 2 },
+  medium: { label: "Medium book", chapters: 8, minChapters: 6, maxChapters: 10, words: 11000, credits: 4 },
+  long: { label: "Long book", chapters: 12, minChapters: 10, maxChapters: 15, words: 20000, credits: 6 },
 } as const;
 
 type LengthKey = keyof typeof LENGTHS;
