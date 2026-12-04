@@ -114,6 +114,7 @@ serve(async (req) => {
       p_user_id: callerId,
       p_reference: reference,
       p_amount_kobo: tx.amount,
+      p_currency: tx.currency,
     });
     if (error) {
       console.error("verify-payment: audit pack activation failed", error);
@@ -137,6 +138,7 @@ serve(async (req) => {
     p_plan_type: planType,
     p_amount_kobo: tx.amount,
     p_promo_code_id: promoCodeId,
+    p_currency: tx.currency,
   });
   if (error) {
     console.error("verify-payment: subscription activation failed", error);

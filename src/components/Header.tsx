@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Menu, X, User, LogOut, Settings, LayoutDashboard, ChevronDown, Shield, Building, Building2, MessageSquare, BookOpen } from "lucide-react";
+import { Menu, X, User, LogOut, Settings, LayoutDashboard, ChevronDown, Shield, Building, Building2, MessageSquare, BookOpen, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +16,12 @@ import {
 import investoursLogo from "@/assets/Investours1b.png";
 import { useAuth } from "@/hooks/useAuth";
 import { isActiveSubscriber, planLabel } from "@/lib/subscription";
+import { useCurrency } from "@/contexts/CurrencyContext";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, profile, roles, signOut, isLoading } = useAuth();
+  const { currency, toggleCurrency, isDetecting } = useCurrency();
   const navigate = useNavigate();
 
   const isAdmin = roles?.includes('admin');
@@ -108,6 +110,17 @@ const Header = () => {
 
           {/* Auth Section */}
           <div className="hidden md:flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleCurrency}
+              title={`Switch to ${currency === "NGN" ? "USD" : "NGN"}`}
+              aria-label={`Change currency. Currently ${currency}. Switch to ${currency === "NGN" ? "USD" : "NGN"}.`}
+              className="gap-1.5"
+            >
+              <Globe className="w-4 h-4" />
+              {isDetecting ? "…" : currency}
+            </Button>
             {isLoading ? (
               <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
             ) : user ? (
@@ -186,14 +199,27 @@ const Header = () => {
             )}
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden p-2 text-foreground"
-            aria-label="Toggle menu"
-          >
-            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          {/* Mobile Controls */}
+          <div className="md:hidden flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleCurrency}
+              title={`Switch to ${currency === "NGN" ? "USD" : "NGN"}`}
+              aria-label={`Change currency. Currently ${currency}. Switch to ${currency === "NGN" ? "USD" : "NGN"}.`}
+              className="gap-1 px-2 h-9 text-xs"
+            >
+              <Globe className="w-4 h-4" />
+              {isDetecting ? "…" : currency}
+            </Button>
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              className="p-2 text-foreground"
+              aria-label="Toggle menu"
+            >
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
         </div>
       </div>
 

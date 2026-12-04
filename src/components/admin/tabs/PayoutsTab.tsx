@@ -23,6 +23,7 @@ import {
 import { Loader2, DollarSign, CheckCircle, XCircle, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { formatMoney, normaliseCurrency } from "@/lib/pricing";
 import { DepositRequestsManager } from "@/components/admin/DepositRequestsManager";
 
 const PayoutsTab = () => {
@@ -175,7 +176,9 @@ const PayoutsTab = () => {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        withdrawalRequests.map((req) => (
+                        withdrawalRequests.map((req) => {
+                          const reqCurrency = normaliseCurrency(req.currency);
+                          return (
                           <TableRow key={req.id}>
                             <TableCell className="font-medium">
                               {req.user?.full_name || "N/A"}
@@ -185,18 +188,22 @@ const PayoutsTab = () => {
                               </span>
                             </TableCell>
                             <TableCell className="font-bold">
-                              ₦{req.amount.toLocaleString()}
+                              {formatMoney(Number(req.amount ?? 0), reqCurrency)}
                             </TableCell>
                             <TableCell className="text-xs">
                               <p className="font-medium text-muted-foreground">
-                                ₦{(req.fee_amount ?? 0).toLocaleString()}
+                                {formatMoney(Number(req.fee_amount ?? 0), reqCurrency)}
                               </p>
                               <p className="text-muted-foreground">
                                 {((req.fee_rate ?? 0) * 100).toFixed(0)}%
                               </p>
                             </TableCell>
-                            <TableCell className="capitalize">
-                              {req.wallet_type?.replace(/_/g, " ")}
+                            <TableCell>
+                              {req.wallet_type === "gfe_wallet"
+                                ? "USD Wallet"
+                                : req.wallet_type === "user_wallet"
+                                ? "User Wallet (NGN)"
+                                : req.wallet_type?.replace(/_/g, " ")}
                             </TableCell>
                             <TableCell>
                               <div className="text-xs">
@@ -250,7 +257,8 @@ const PayoutsTab = () => {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))
+                          );
+                        })
                       )}
                     </TableBody>
                   </Table>

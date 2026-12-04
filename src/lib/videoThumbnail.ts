@@ -38,6 +38,18 @@ export function pathFromPublicUrl(publicUrl: string): string | null {
 }
 
 /**
+ * Existence probes already made, so a video is checked once per session.
+ *
+ * A HEAD for an object that does not exist yet is not a failure the app cares
+ * about - it just means "no poster stored" - but it is not a clean 404 either:
+ * Supabase Storage answers with HTTP 400 while the body says 404, which the
+ * browser reports as a red console error. Caching that answer keeps the noise
+ * to one request per video instead of one per component mount, and stops the
+ * backfill path from repeating the probe it just made.
+ */
+const thumbnailProbes = new Map<string, Promise<string | null>>();
+
+/**
  * The already-stored frame for a video, or null when there is none.
  *
  * Preferring the stored frame keeps the in-page card and the shared preview
@@ -45,15 +57,24 @@ export function pathFromPublicUrl(publicUrl: string): string | null {
  * endpoint uses this same lookup, which is why a poster generated here shows up
  * there with no column to keep in sync.
  */
-export async function storedThumbnailFor(videoPublicUrl: string): Promise<string | null> {
+export function storedThumbnailFor(videoPublicUrl: string): Promise<string | null> {
   const candidate = siblingThumbnailUrl(videoPublicUrl);
-  if (!candidate) return null;
-  try {
-    const res = await fetch(candidate, { method: "HEAD" });
-    return res.ok ? candidate : null;
-  } catch {
-    return null;
-  }
+  if (!candidate) return Promise.resolve(null);
+
+  const cached = thumbnailProbes.get(candidate);
+  if (cached) return cached;
+
+  const probe = (async () => {
+    try {
+      const res = await fetch(candidate, { method: "HEAD" });
+      return res.ok ? candidate : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  thumbnailProbes.set(candidate, probe);
+  return probe;
 }
 
 /**
@@ -92,7 +113,12 @@ export async function backfillVideoThumbnail(videoPublicUrl: string): Promise<st
       console.warn("Video thumbnail backfill failed:", error.message);
       return null;
     }
-    return publicUrlForPath(path) ?? target;
+
+    const stored = publicUrlForPath(path) ?? target;
+    // The probe above cached "missing"; replace it with the frame just written
+    // so later mounts in this session use it instead of decoding again.
+    thumbnailProbes.set(target, Promise.resolve(stored));
+    return stored;
   } catch (error) {
     console.warn("Video thumbnail backfill skipped:", error);
     return null;

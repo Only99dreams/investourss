@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Twitter, Instagram, Youtube, MessageCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { CREDIT_PACK_USD_PRICES, formatMoney } from "@/lib/pricing";
 import investoursLogo from "@/assets/investours-logo.png";
 
 const gains = [
@@ -15,6 +17,8 @@ const gains = [
 
 const Welcome = () => {
   const { user, isLoading } = useAuth();
+  const { currency } = useCurrency();
+  const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
 
   return (
     <div className="min-h-screen min-h-[100svh] flex flex-col relative overflow-hidden gradient-hero">
@@ -86,7 +90,7 @@ const Welcome = () => {
             transition={{ duration: 0.6, delay: 0.65 }}
             className="text-sm sm:text-base md:text-lg text-foreground font-medium mb-8 sm:mb-10 leading-relaxed text-pretty"
           >
-            Get started with AI credits for as low as ₦2,720.
+            Get started with AI credits for as low as {formatMoney(starterPrice, currency)}.
           </motion.p>
 
           {/* Primary CTA */}

@@ -14,6 +14,8 @@ import { SUBSCRIPTION_PLANS, SubscriptionPayment } from "@/components/Subscripti
 import { BOOKMAKER_CREDITS_CHANGED } from "@/lib/bookmakerApi";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { PLAN_PRICING, formatMoney } from "@/lib/pricing";
 
 type View = "choose" | "pack" | "subscribe";
 type PlanType = "monthly" | "quarterly" | "biennial" | "annual";
@@ -44,6 +46,7 @@ export function BookmakerPurchaseDialog({
 }: BookmakerPurchaseDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const navigate = useNavigate();
   const [view, setView] = useState<View>("choose");
   const [plan, setPlan] = useState<PlanType>("monthly");
@@ -108,8 +111,12 @@ export function BookmakerPurchaseDialog({
           </DialogTitle>
           <DialogDescription>
             {view === "choose" && "A credit pack is the flexible top-up; a subscription includes the plan's ebook allowance and every AI action."}
-            {view === "pack" && "Platform credits for writing, covers, narration and downloads. Prices exclude 7.5% VAT."}
-            {view === "subscribe" && "Choose a plan, then pay below. Prices exclude 7.5% VAT, added at checkout."}
+            {view === "pack" && `Platform credits for writing, covers, narration and downloads. ${
+              currency === "NGN" ? "Prices exclude 7.5% VAT." : "Prices are shown in USD."
+            }`}
+            {view === "subscribe" && `Choose a plan, then pay below. ${
+              currency === "NGN" ? "Prices exclude 7.5% VAT, added at checkout." : "Prices are shown in USD."
+            }`}
           </DialogDescription>
         </DialogHeader>
 
@@ -156,6 +163,7 @@ export function BookmakerPurchaseDialog({
             <div className="grid grid-cols-2 gap-2">
               {PLAN_ORDER.map((key) => {
                 const detail = SUBSCRIPTION_PLANS[key];
+                const price = currency === "USD" ? PLAN_PRICING[key].usd : PLAN_PRICING[key].ngn;
                 const selected = plan === key;
                 return (
                   <Button
@@ -168,7 +176,7 @@ export function BookmakerPurchaseDialog({
                   >
                     <span className="text-xs font-semibold">{detail.name.replace("Premium ", "")}</span>
                     <span className={selected ? "text-[11px] opacity-90" : "text-[11px] text-muted-foreground"}>
-                      ₦{detail.price.toLocaleString()} / {detail.period}
+                      {formatMoney(price, currency)} / {detail.period}
                     </span>
                   </Button>
                 );

@@ -42,7 +42,7 @@ serve(async (req) => {
 
   if (event.event !== "charge.success") return new Response("OK", { status: 200 });
 
-  const { reference, metadata, amount, status } = event.data;
+  const { reference, metadata, amount, status, currency } = event.data;
   if (status !== "success") return new Response("OK", { status: 200 });
 
   const supabase = createClient(
@@ -64,6 +64,7 @@ serve(async (req) => {
       p_user_id: userId,
       p_reference: reference,
       p_amount_kobo: amount,
+      p_currency: currency,
     });
 
     if (error) {
@@ -93,6 +94,7 @@ serve(async (req) => {
     p_plan_type: planType,
     p_amount_kobo: amount,
     p_promo_code_id: promoCodId,
+    p_currency: currency,
   });
 
   if (error) {

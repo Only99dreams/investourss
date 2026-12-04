@@ -4,7 +4,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,7 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Wallet, Gem, Users, ArrowUpRight, ArrowDownRight, Clock, Building2 } from "lucide-react";
+import { Wallet, Gem, DollarSign, ArrowUpRight, ArrowDownRight, Clock, Building2 } from "lucide-react";
+import { formatMoney, normaliseCurrency, type Currency } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -132,14 +132,17 @@ export function WalletsSection() {
       if (!wallet || !user || !profile) return;
 
       const amount = parseFloat(withdrawalForm.amount);
+      const withdrawalCurrency: Currency =
+        withdrawalForm.wallet_type === "gfe_wallet" ? "USD" : "NGN";
+      const minimum = withdrawalCurrency === "USD" ? 20 : 5000;
       const balance = withdrawalForm.wallet_type === "user_wallet"
         ? wallet.user_wallet_balance
         : wallet.gfe_wallet_balance;
 
-      if (isNaN(amount) || amount < 5000) {
+      if (isNaN(amount) || amount < minimum) {
         toast({
           title: "Invalid Amount",
-          description: "Minimum withdrawal is ₦5,000",
+          description: `Minimum withdrawal is ${formatMoney(minimum, withdrawalCurrency)}`,
           variant: "destructive",
         });
         return;
@@ -157,6 +160,7 @@ export function WalletsSection() {
       const { data, error } = await supabase.rpc("request_withdrawal", {
         p_amount: amount,
         p_wallet_type: withdrawalForm.wallet_type,
+        p_currency: withdrawalCurrency,
       });
 
       if (error) throw error;
@@ -167,6 +171,7 @@ export function WalletsSection() {
         fee_rate?: number;
         fee_amount?: number;
         net_amount?: number;
+        currency?: string;
       };
 
       if (!result.success) {
@@ -178,9 +183,10 @@ export function WalletsSection() {
         return;
       }
 
+      const resultCurrency = normaliseCurrency(result.currency ?? withdrawalCurrency);
       toast({
         title: "Success",
-        description: `Withdrawal request submitted. Fee: ₦${(result.fee_amount ?? 0).toLocaleString()}, Net amount: ₦${(result.net_amount ?? 0).toLocaleString()}`,
+        description: `Withdrawal request submitted. Fee: ${formatMoney(result.fee_amount ?? 0, resultCurrency)}, Net amount: ${formatMoney(result.net_amount ?? 0, resultCurrency)}`,
       });
       setIsWithdrawalDialogOpen(false);
       setWithdrawalForm({ amount: "", wallet_type: "user_wallet" });
@@ -196,13 +202,22 @@ export function WalletsSection() {
     }
   };
 
-  const walletCards = [
+  const walletCards: {
+    title: string;
+    balance: number;
+    icon: typeof Wallet;
+    color: string;
+    description: string;
+    currency?: Currency;
+    isPoints?: boolean;
+  }[] = [
     {
       title: "User Wallet",
       balance: wallet?.user_wallet_balance || 0,
       icon: Wallet,
       color: "from-emerald to-emerald/70",
-      description: "All user income"
+      description: "Naira income and payments",
+      currency: "NGN",
     },
     {
       title: "Gem Points",
@@ -210,18 +225,21 @@ export function WalletsSection() {
       icon: Gem,
       color: "from-gold to-gold/70",
       description: "Earned from learning activities, challenges, and engagement. (Redeemable)",
-      isPoints: true
+      isPoints: true,
     },
     {
-      title: "GFE Wallet",
+      title: "USD Wallet",
       balance: wallet?.gfe_wallet_balance || 0,
-      icon: Users,
+      icon: DollarSign,
       color: "from-primary to-primary/70",
-      description: "Referral commissions & educator earnings",
-      locked: !profile?.is_gfe || !profile?.gfe_terms_agreed_at,
-      gfeOnly: true
-    }
+      description: "International earnings & referral commissions",
+      currency: "USD",
+    },
   ];
+
+  const withdrawalCurrency: Currency =
+    withdrawalForm.wallet_type === "gfe_wallet" ? "USD" : "NGN";
+  const withdrawalMinimum = withdrawalCurrency === "USD" ? 20 : 5000;
 
   return (
     <div className="p-4 md:p-6 space-y-6">
@@ -241,7 +259,9 @@ export function WalletsSection() {
                   <div>
                     <p className="text-sm text-muted-foreground">{card.title}</p>
                     <p className="text-2xl font-bold mt-1">
-                      {card.isPoints ? card.balance.toLocaleString() : `₦${card.balance.toLocaleString()}`}
+                      {card.isPoints
+                        ? card.balance.toLocaleString()
+                        : formatMoney(card.balance, card.currency ?? "NGN")}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">{card.description}</p>
                   </div>
@@ -252,12 +272,6 @@ export function WalletsSection() {
                     <card.icon className="w-5 h-5" />
                   </div>
                 </div>
-                
-                {card.locked && (
-                  <Badge variant="outline" className="mt-3 text-xs">
-                    {card.gfeOnly ? "Become a GFE to access" : "Agree to GFE terms to unlock"}
-                  </Badge>
-                )}
               </CardContent>
             </Card>
           </motion.div>
@@ -395,22 +409,30 @@ export function WalletsSection() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="user_wallet">User Wallet (₦{wallet?.user_wallet_balance.toLocaleString()})</SelectItem>
-                          <SelectItem value="gfe_wallet">GFE Wallet (₦{wallet?.gfe_wallet_balance.toLocaleString()})</SelectItem>
+                          <SelectItem value="user_wallet">
+                            User Wallet ({formatMoney(wallet?.user_wallet_balance ?? 0, "NGN")})
+                          </SelectItem>
+                          <SelectItem value="gfe_wallet">
+                            USD Wallet ({formatMoney(wallet?.gfe_wallet_balance ?? 0, "USD")})
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="amount">Amount (₦)</Label>
+                      <Label htmlFor="amount">
+                        Amount ({withdrawalCurrency === "USD" ? "$" : "₦"})
+                      </Label>
                       <Input
                         id="amount"
                         type="number"
-                        placeholder="5000"
-                        min="5000"
+                        placeholder={String(withdrawalMinimum)}
+                        min={String(withdrawalMinimum)}
                         value={withdrawalForm.amount}
                         onChange={(e) => setWithdrawalForm({ ...withdrawalForm, amount: e.target.value })}
                       />
-                      <p className="text-xs text-muted-foreground">Minimum withdrawal: ₦5,000</p>
+                      <p className="text-xs text-muted-foreground">
+                        Minimum withdrawal: {formatMoney(withdrawalMinimum, withdrawalCurrency)}
+                      </p>
                       <p className="text-xs text-muted-foreground">Processing fee: 10% (Paying Users) - 15% (Free Users)</p>
                     </div>
                   </div>
@@ -424,25 +446,29 @@ export function WalletsSection() {
             <CardContent>
               {transactions.length > 0 ? (
                 <div className="space-y-3">
-                  {transactions.map((tx) => (
+                  {transactions.map((tx) => {
+                    const txAmount = Number(tx.amount ?? 0);
+                    const txCurrency = normaliseCurrency(tx.currency);
+                    return (
                     <div key={tx.id} className="flex items-center justify-between py-2 border-b last:border-0">
                       <div className="flex items-center gap-3">
                         <div className={cn(
                           "w-8 h-8 rounded-full flex items-center justify-center",
-                          tx.amount > 0 ? "bg-emerald/10 text-emerald" : "bg-coral/10 text-coral"
+                          txAmount > 0 ? "bg-emerald/10 text-emerald" : "bg-coral/10 text-coral"
                         )}>
-                          {tx.amount > 0 ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                          {txAmount > 0 ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div>
                           <p className="text-sm font-medium">{tx.narration || tx.transaction_type}</p>
                           <p className="text-xs text-muted-foreground">{new Date(tx.created_at).toLocaleDateString()}</p>
                         </div>
                       </div>
-                      <p className={cn("font-medium", tx.amount > 0 ? "text-emerald" : "text-coral")}>
-                        {tx.amount > 0 ? "+" : ""}₦{Math.abs(tx.amount).toLocaleString()}
+                      <p className={cn("font-medium", txAmount > 0 ? "text-emerald" : "text-coral")}>
+                        {txAmount > 0 ? "+" : "-"}{formatMoney(Math.abs(txAmount), txCurrency)}
                       </p>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
@@ -465,7 +491,7 @@ export function WalletsSection() {
             </div>
             <div>
               <p className="text-muted-foreground">Minimum Withdrawal</p>
-              <p className="font-medium">₦5,000</p>
+              <p className="font-medium">₦5,000 (NGN) · $20 (USD)</p>
             </div>
             <div>
               <p className="text-muted-foreground">Processing Time</p>

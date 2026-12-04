@@ -100,22 +100,41 @@ export async function generatePdfThumbnail(
 }
 
 /**
+ * Existence probes already made, so a PDF is checked once per session.
+ *
+ * Supabase Storage replies to a HEAD for a missing object with HTTP 400 (the
+ * body is still a 404), which shows up as a console error even though "no
+ * preview yet" is an expected state. Remembering the answer avoids repeating
+ * that request from every component and from the backfill path.
+ */
+const pdfProbes = new Map<string, Promise<string | null>>();
+
+/**
  * A stored preview for a PDF, or null when there is none yet.
  *
  * The PDF.js render is deliberately not used for a random viewer here. It is
  * expensive, so the feed only confirms the stored sibling is present and lets
  * the author backfill older entries.
  */
-export async function storedPdfThumbnailFor(pdfPublicUrl: string): Promise<string | null> {
-  if (!isPdfUrl(pdfPublicUrl)) return null;
+export function storedPdfThumbnailFor(pdfPublicUrl: string): Promise<string | null> {
+  if (!isPdfUrl(pdfPublicUrl)) return Promise.resolve(null);
   const candidate = siblingThumbnailUrl(pdfPublicUrl);
-  if (!candidate) return null;
-  try {
-    const res = await fetch(candidate, { method: "HEAD" });
-    return res.ok ? candidate : null;
-  } catch {
-    return null;
-  }
+  if (!candidate) return Promise.resolve(null);
+
+  const cached = pdfProbes.get(candidate);
+  if (cached) return cached;
+
+  const probe = (async () => {
+    try {
+      const res = await fetch(candidate, { method: "HEAD" });
+      return res.ok ? candidate : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  pdfProbes.set(candidate, probe);
+  return probe;
 }
 
 /**
@@ -186,7 +205,11 @@ export async function backfillPdfThumbnail(pdfPublicUrl: string): Promise<string
       console.warn("PDF thumbnail backfill failed:", error.message);
       return null;
     }
-    return publicUrlForPath(path) ?? target;
+
+    const stored = publicUrlForPath(path) ?? target;
+    // Replace the cached "missing" answer with the preview just written.
+    pdfProbes.set(target, Promise.resolve(stored));
+    return stored;
   } catch (error) {
     console.warn("PDF thumbnail backfill skipped:", error);
     return null;

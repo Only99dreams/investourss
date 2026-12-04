@@ -7,11 +7,18 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import {
+  PROCESSING_FEE_NOTE,
+  checkoutTotal,
+  creditPackPrice,
+  formatMoney,
+  roundMoney,
+  toMinorUnits,
+} from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
-/** Matches the rate the pricing and pack pages already charge. */
-const VAT_RATE = 0.075;
 
 interface CreditPack {
   id: string;
@@ -19,6 +26,7 @@ interface CreditPack {
   description: string | null;
   credits: number;
   price: number;
+  price_usd: number | null;
   validity_days: number;
   sort_order: number | null;
 }
@@ -52,6 +60,7 @@ interface CreditPackCheckoutProps {
 export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckoutProps) {
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const [packs, setPacks] = useState<CreditPack[]>([]);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
@@ -67,8 +76,11 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
   } | null>(null);
 
   const discountFor = (price: number) =>
-    appliedPromo ? Math.round((price * appliedPromo.discount_percentage) / 100) : 0;
-  const priceAfterPromo = (price: number) => Math.max(price - discountFor(price), 0);
+    appliedPromo
+      ? roundMoney((price * appliedPromo.discount_percentage) / 100, currency)
+      : 0;
+  const priceAfterPromo = (price: number) =>
+    roundMoney(Math.max(price - discountFor(price), 0), currency);
 
   const applyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
@@ -131,7 +143,7 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
       try {
         const { data, error } = await supabase
           .from("audit_credit_packs")
-          .select("id,name,description,credits,price,validity_days,sort_order")
+          .select("id,name,description,credits,price,price_usd,validity_days,sort_order")
           .eq("is_active", true)
           .order("sort_order");
         if (error) throw error;
@@ -219,9 +231,11 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
   const paystackConfig = {
     publicKey: PAYSTACK_PUBLIC_KEY,
     email: profile?.email ?? user?.email ?? "",
-    currency: "NGN" as const,
+    currency,
   };
   const initializePayment = usePaystackPayment(paystackConfig);
+
+  const packPrice = (pack: CreditPack) => creditPackPrice(pack, currency);
 
   const purchase = async (pack: CreditPack) => {
     if (!user) {
@@ -241,11 +255,12 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
       const { data, error } = await supabase.rpc("purchase_audit_pack", {
         p_pack_id: pack.id,
         p_promo_code_id: appliedPromo?.promo_code_id ?? null,
+        p_currency: currency,
       });
       if (error) throw error;
       const result = data as {
         success: boolean; message?: string; reference?: string;
-        amount?: number; pack_name?: string; free?: boolean;
+        amount?: number; pack_name?: string; free?: boolean; currency?: string;
       };
       if (!result?.success) throw new Error(result?.message || "Could not start the purchase.");
 
@@ -259,15 +274,16 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
       }
 
       const reference = result.reference ?? "";
-      const amount = result.amount ?? priceAfterPromo(pack.price);
+      const orderCurrency = result.currency === "USD" ? "USD" : currency;
+      const amount = result.amount ?? priceAfterPromo(packPrice(pack));
       const packName = result.pack_name ?? pack.name;
-      // VAT is added on top, matching the pricing and packs pages.
-      const amountKobo = Math.round((amount + Math.round(amount * VAT_RATE)) * 100);
+      // NGN adds VAT on top; USD is charged exactly as listed.
+      const amountMinor = toMinorUnits(checkoutTotal(amount, orderCurrency));
 
       initializePayment({
         config: {
           reference,
-          amount: amountKobo,
+          amount: amountMinor,
           // Repeated from the hook config: react-paystack types the per-call
           // config as Omit<PaystackProps, "publicKey">, so email is required
           // here even though the hook already has it.
@@ -276,6 +292,7 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
             payment_type: "audit_pack",
             user_id: user.id,
             pack_name: packName,
+            currency: orderCurrency,
             custom_fields: [
               { display_name: "Pack", variable_name: "pack_name", value: packName },
               { display_name: "User ID", variable_name: "user_id", value: user.id },
@@ -283,7 +300,7 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
           },
         },
         onSuccess: (transaction: { reference?: string }) =>
-          void activate(transaction.reference ?? reference, amountKobo),
+          void activate(transaction.reference ?? reference, amountMinor),
         // react-paystack names the dismiss handler onClose, not onCancel.
         onClose: () =>
           toast({ title: "Payment cancelled", description: "You have not been charged." }),
@@ -395,29 +412,36 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
                   {appliedPromo && promoApplies ? (
                     <>
                       <p className="text-sm font-semibold">
-                        ₦{priceAfterPromo(Number(pack.price)).toLocaleString()}{" "}
+                        {formatMoney(priceAfterPromo(packPrice(pack)), currency)}{" "}
                         <span className="text-xs font-normal text-muted-foreground line-through">
-                          ₦{Number(pack.price).toLocaleString()}
+                          {formatMoney(packPrice(pack), currency)}
                         </span>
                       </p>
                       <p className="text-xs text-emerald-600">
-                        Save ₦{discountFor(Number(pack.price)).toLocaleString()} (
+                        Save {formatMoney(discountFor(packPrice(pack)), currency)} (
                         {appliedPromo.discount_percentage}%)
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        + ₦{Math.round(priceAfterPromo(Number(pack.price)) * VAT_RATE).toLocaleString()} VAT (7.5%)
-                      </p>
+                      {currency === "NGN" && (
+                        <p className="text-xs text-muted-foreground">
+                          + {formatMoney(roundMoney(priceAfterPromo(packPrice(pack)) * 0.075, "NGN"), "NGN")} VAT (7.5%)
+                        </p>
+                      )}
                     </>
                   ) : (
                     <>
                       <p className="text-sm font-semibold">
-                        ₦{Number(pack.price).toLocaleString()}
+                        {formatMoney(packPrice(pack), currency)}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        + ₦{Math.round(pack.price * VAT_RATE).toLocaleString()} VAT (7.5%)
-                      </p>
+                      {currency === "NGN" && (
+                        <p className="text-xs text-muted-foreground">
+                          + {formatMoney(roundMoney(packPrice(pack) * 0.075, "NGN"), "NGN")} VAT (7.5%)
+                        </p>
+                      )}
                     </>
                   )}
+                  <p className="text-[10px] leading-tight text-muted-foreground">
+                    {PROCESSING_FEE_NOTE}
+                  </p>
                   {votes > 0 && (
                     <Badge variant="secondary" className="mt-1">
                       {votes} vote{votes === 1 ? "" : "s"}/stage

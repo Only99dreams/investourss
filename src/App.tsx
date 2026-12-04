@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
+import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import Welcome from "./pages/Welcome";
 import Auth from "./pages/Auth";
 import SignupTypeSelection from "./pages/SignupTypeSelection";
@@ -35,39 +36,41 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <ReferralCapture />
-          <Routes>
-            <Route path="/" element={<Welcome />} />
-            <Route path="/home" element={<BookmakerLanding />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/signup" element={<SignupTypeSelection />} />
-            <Route path="/ambassador" element={<EnterprisePartners />} />
-            <Route path="/fha-chatroom" element={<FHAChatroom />} />
-            <Route path="/auditor" element={<ProtectedRoute><AuditorLanding /></ProtectedRoute>} />
-            <Route path="/auditor/connect" element={<ProtectedRoute><AuditorConnect /></ProtectedRoute>} />
-            <Route path="/auditor/audit" element={<ProtectedRoute><AuditorDashboard /></ProtectedRoute>} />
-            <Route path="/auditor/packs" element={<ProtectedRoute><AuditorPacks /></ProtectedRoute>} />
-            <Route path="/auditor/monitoring" element={<ProtectedRoute><AuditorMonitoring /></ProtectedRoute>} />
-            <Route path="/complete-profile" element={<CompleteProfile />} />
-            <Route path="/dashboard/*" element={<Dashboard />} />
-            <Route path="/admin/*" element={<AdminDashboard />} />
-            <Route path="/vetting" element={<ProtectedRoute><Vetting /></ProtectedRoute>} />
-            <Route path="/community" element={<Community />} />
-            <Route path="/tutor" element={<FinancialTutor />} />
-            <Route path="/business-plan" element={<BusinessPlanGenerator />} />
-            <Route path="/bookmaker" element={<BookmakerLanding />} />
-            <Route path="/bookmaker/create" element={<Bookmaker />} />
-            <Route path="/pricing" element={<Pricing />} />
-            <Route path="/subscribe" element={<SubscriptionPage />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
+      <CurrencyProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <ReferralCapture />
+            <Routes>
+              <Route path="/" element={<Welcome />} />
+              <Route path="/home" element={<BookmakerLanding />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/signup" element={<SignupTypeSelection />} />
+              <Route path="/ambassador" element={<EnterprisePartners />} />
+              <Route path="/fha-chatroom" element={<FHAChatroom />} />
+              <Route path="/auditor" element={<ProtectedRoute><AuditorLanding /></ProtectedRoute>} />
+              <Route path="/auditor/connect" element={<ProtectedRoute><AuditorConnect /></ProtectedRoute>} />
+              <Route path="/auditor/audit" element={<ProtectedRoute><AuditorDashboard /></ProtectedRoute>} />
+              <Route path="/auditor/packs" element={<ProtectedRoute><AuditorPacks /></ProtectedRoute>} />
+              <Route path="/auditor/monitoring" element={<ProtectedRoute><AuditorMonitoring /></ProtectedRoute>} />
+              <Route path="/complete-profile" element={<CompleteProfile />} />
+              <Route path="/dashboard/*" element={<Dashboard />} />
+              <Route path="/admin/*" element={<AdminDashboard />} />
+              <Route path="/vetting" element={<ProtectedRoute><Vetting /></ProtectedRoute>} />
+              <Route path="/community" element={<Community />} />
+              <Route path="/tutor" element={<FinancialTutor />} />
+              <Route path="/business-plan" element={<BusinessPlanGenerator />} />
+              <Route path="/bookmaker" element={<BookmakerLanding />} />
+              <Route path="/bookmaker/create" element={<Bookmaker />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/subscribe" element={<SubscriptionPage />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </CurrencyProvider>
     </AuthProvider>
   </QueryClientProvider>
 );

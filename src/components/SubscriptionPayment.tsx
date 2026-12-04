@@ -10,6 +10,16 @@ import { Crown, CreditCard, CheckCircle, Tag, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useCurrency } from '@/contexts/CurrencyContext';
+import {
+  PLAN_PRICING,
+  PROCESSING_FEE_NOTE,
+  formatMoney,
+  formatSavings,
+  roundMoney,
+  vatFor,
+  type SubscriptionPlanKey,
+} from '@/lib/pricing';
 import { cn } from '@/lib/utils';
 
 interface SubscriptionPaymentProps {
@@ -31,11 +41,11 @@ interface PaystackTransaction {
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
 
 export const SUBSCRIPTION_PLANS = {
-  monthly:    { name: '1-Month Plan',  price: 38250,  period: 'month',    savings: null },
-  quarterly:  { name: '3-Month Plan',  price: 102000, period: '3 months', savings: 'Save ₦12,750' },
-  biennial:   { name: '6-Month Plan',  price: 191250, period: '6 months', savings: 'Save ₦38,250' },
-  annual:     { name: '12-Month Plan', price: 382500, period: '12 months', savings: 'Save ₦76,500' },
-  b2b_quarterly: { name: 'B2B Plan',   price: 1440000, period: '12 months', savings: null },
+  monthly:    { name: '1-Month Plan',  price: 38250,  usd: 29.99,  period: 'month',    savings: null },
+  quarterly:  { name: '3-Month Plan',  price: 102000, usd: 79.99,  period: '3 months', savings: 'Save ₦12,750' },
+  biennial:   { name: '6-Month Plan',  price: 191250, usd: 149.99, period: '6 months', savings: 'Save ₦38,250' },
+  annual:     { name: '12-Month Plan', price: 382500, usd: 299.99, period: '12 months', savings: 'Save ₦76,500' },
+  b2b_quarterly: { name: 'B2B Plan',   price: 1440000, usd: 1099,  period: '12 months', savings: null },
 };
 
 // Generates a unique Paystack reference
@@ -50,6 +60,7 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
 }) => {
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
 
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
@@ -78,9 +89,11 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
   }, [user?.id]);
 
   // ── Pricing calculation ──────────────────────────────────────────────────
+  // NGN keeps the existing 7.5% VAT add-on. USD is charged exactly as listed;
+  // Paystack's processing fee is added by the gateway at checkout.
   const calculatePricing = () => {
-    const basePrice = currentPlan.price;
-    const vatRate = 0.075;
+    const plan = PLAN_PRICING[planType as SubscriptionPlanKey];
+    const basePrice = currency === 'USD' ? plan.usd : plan.ngn;
     let discountAmount = 0;
     let subtotalAfterDiscount = basePrice;
 
@@ -89,14 +102,20 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
         discountAmount = basePrice;
         subtotalAfterDiscount = 0;
       } else if (appliedPromo.discount_percentage > 0) {
-        discountAmount = (basePrice * appliedPromo.discount_percentage) / 100;
-        subtotalAfterDiscount = Math.max(0, basePrice - discountAmount);
+        discountAmount = roundMoney(
+          (basePrice * appliedPromo.discount_percentage) / 100,
+          currency,
+        );
+        subtotalAfterDiscount = roundMoney(
+          Math.max(0, basePrice - discountAmount),
+          currency,
+        );
       }
     }
 
-    const vatAmount = subtotalAfterDiscount * vatRate;
-    const finalTotal = subtotalAfterDiscount + vatAmount;
-    const finalTotalKobo = Math.round(finalTotal * 100); // Paystack uses kobo
+    const vatAmount = vatFor(subtotalAfterDiscount, currency);
+    const finalTotal = roundMoney(subtotalAfterDiscount + vatAmount, currency);
+    const finalTotalKobo = Math.round(finalTotal * 100); // Paystack: kobo / cents
 
     return {
       basePrice,
@@ -249,11 +268,12 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
     email: profile?.email ?? user?.email ?? '',
     amount: pricing.finalTotalKobo,
     publicKey: PAYSTACK_PUBLIC_KEY,
-    currency: 'NGN',
+    currency,
     metadata: {
       user_id: user?.id ?? '',
       payment_type: 'subscription',
       plan_type: planType,
+      currency,
       promo_code_id: appliedPromo?.promo_code_id ?? null,
       custom_fields: [
         { display_name: 'Plan', variable_name: 'plan_type', value: planType },
@@ -315,9 +335,9 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
                   ))}
                 </ul>
               </div>
-              {currentPlan.savings && (
+              {formatSavings(PLAN_PRICING[planType as SubscriptionPlanKey], currency) && (
                 <Badge className="bg-accent text-accent-foreground self-start sm:self-auto">
-                  {currentPlan.savings}
+                  {formatSavings(PLAN_PRICING[planType as SubscriptionPlanKey], currency)}
                 </Badge>
               )}
             </div>
@@ -326,30 +346,33 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
             <div className="mt-4 pt-4 border-t border-primary/10 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{currentPlan.name}:</span>
-                <span>₦{pricing.basePrice.toLocaleString()}</span>
+                <span>{formatMoney(pricing.basePrice, currency)}</span>
               </div>
               {appliedPromo && pricing.discountAmount > 0 && (
                 <>
                   <div className="flex justify-between text-green-600 font-medium">
                     <span>Promo Discount ({appliedPromo.discount_percentage}%):</span>
-                    <span>-₦{Math.round(pricing.discountAmount).toLocaleString()}</span>
+                    <span>-{formatMoney(pricing.discountAmount, currency)}</span>
                   </div>
                   <div className="flex justify-between border-t border-primary/10 pt-1.5 mt-1.5">
                     <span className="text-muted-foreground">Subtotal:</span>
-                    <span>₦{Math.round(pricing.subtotalAfterDiscount).toLocaleString()}</span>
+                    <span>{formatMoney(pricing.subtotalAfterDiscount, currency)}</span>
                   </div>
                 </>
               )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">VAT (7.5%):</span>
-                <span>₦{Math.round(pricing.vatAmount).toLocaleString()}</span>
-              </div>
+              {currency === 'NGN' && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">VAT (7.5%):</span>
+                  <span>{formatMoney(pricing.vatAmount, currency)}</span>
+                </div>
+              )}
               <div className="flex justify-between font-bold text-base sm:text-lg border-t border-primary/10 pt-2 mt-2">
                 <span>Total Payable:</span>
                 <span className="text-primary">
-                  ₦{Math.round(pricing.finalTotal).toLocaleString()} / {currentPlan.period}
+                  {formatMoney(pricing.finalTotal, currency)} / {currentPlan.period}
                 </span>
               </div>
+              <p className="pt-1 text-xs text-muted-foreground">{PROCESSING_FEE_NOTE}</p>
             </div>
           </div>
 
@@ -435,7 +458,7 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5 mr-2" />
-                    Pay ₦{Math.round(pricing.finalTotal).toLocaleString()} with Paystack
+                    Pay {formatMoney(pricing.finalTotal, currency)} with Paystack
                   </>
                 )}
               </Button>

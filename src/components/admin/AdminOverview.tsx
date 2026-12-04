@@ -3,11 +3,13 @@ import { motion } from "framer-motion";
 import { Users, TrendingUp, Wallet, AlertTriangle, ArrowUp, ArrowDown, CreditCard, CheckCircle, XCircle, Clock, DollarSign, Activity, UserCheck, BarChart3, Brain, Shield, BookOpen, Zap } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
+import { formatMoney } from "@/lib/pricing";
 
 interface Stats {
   totalUsers: number;
   totalInvestments: number;
-  totalWalletBalance: number;
+  totalUserWalletBalance: number;
+  totalUsdWalletBalance: number;
   pendingComplaints: number;
   userGrowth: number;
   investmentGrowth: number;
@@ -61,7 +63,8 @@ const AdminOverview = () => {
   const [stats, setStats] = useState<Stats>({
     totalUsers: 0,
     totalInvestments: 0,
-    totalWalletBalance: 0,
+    totalUserWalletBalance: 0,
+    totalUsdWalletBalance: 0,
     pendingComplaints: 0,
     userGrowth: 12.5,
     investmentGrowth: 8.3,
@@ -155,8 +158,10 @@ const AdminOverview = () => {
       ]);
 
       const totalInvestments = investmentsResult.data?.reduce((sum, inv) => sum + (inv.amount || 0), 0) || 0;
-      const totalWalletBalance = walletsResult.data?.reduce((sum, w) =>
-        sum + (w.user_wallet_balance || 0) + (w.gfe_wallet_balance || 0), 0) || 0;
+      const totalUserWalletBalance = walletsResult.data?.reduce((sum, w) =>
+        sum + (Number(w.user_wallet_balance) || 0), 0) || 0;
+      const totalUsdWalletBalance = walletsResult.data?.reduce((sum, w) =>
+        sum + (Number(w.gfe_wallet_balance) || 0), 0) || 0;
 
       // Calculate deposit statistics
       const deposits = depositRequestsResult.data || [];
@@ -171,7 +176,8 @@ const AdminOverview = () => {
       setStats({
         totalUsers: usersResult.count || 0,
         totalInvestments,
-        totalWalletBalance,
+        totalUserWalletBalance,
+        totalUsdWalletBalance,
         pendingComplaints: complaintsResult.count || 0,
         userGrowth: 12.5,
         investmentGrowth: 8.3,
@@ -301,11 +307,18 @@ const AdminOverview = () => {
       color: "text-green-600"
     },
     {
-      title: "Wallet Balances",
-      value: `₦${(stats.totalWalletBalance / 1000000).toFixed(1)}M`,
+      title: "User Wallets (NGN)",
+      value: formatMoney(stats.totalUserWalletBalance, "NGN"),
       change: 5.2,
       icon: Wallet,
       color: "text-blue-600"
+    },
+    {
+      title: "USD Wallets",
+      value: formatMoney(stats.totalUsdWalletBalance, "USD"),
+      change: 5.2,
+      icon: Wallet,
+      color: "text-emerald-600"
     },
     {
       title: "Monthly Revenue",
@@ -480,12 +493,14 @@ const AdminOverview = () => {
                 <span className="text-sm text-muted-foreground">Total Referrals</span>
                 <span className="text-lg font-semibold text-teal-600">{stats.totalReferrals}</span>
               </div>
-              <div className="pt-2 border-t">
+              <div className="pt-2 border-t space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Avg Transaction</span>
-                  <span className="text-lg font-bold">
-                    ₦{stats.totalTransactions > 0 ? (stats.totalWalletBalance / stats.totalTransactions).toFixed(0) : 0}
-                  </span>
+                  <span className="text-sm font-medium">User Wallet Total (NGN)</span>
+                  <span className="text-lg font-bold">{formatMoney(stats.totalUserWalletBalance, "NGN")}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">USD Wallet Total</span>
+                  <span className="text-lg font-bold">{formatMoney(stats.totalUsdWalletBalance, "USD")}</span>
                 </div>
               </div>
             </div>

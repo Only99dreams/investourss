@@ -16,9 +16,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePaystackPayment } from "react-paystack";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import {
+  PLAN_PRICING,
+  PROCESSING_FEE_NOTE,
+  checkoutTotal,
+  creditPackPrice,
+  formatSavings,
+  toMinorUnits,
+  type SubscriptionPlanKey,
+} from "@/lib/pricing";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
-const VAT_RATE = 0.075;
 
 interface CreditPack {
   id: string;
@@ -26,6 +35,7 @@ interface CreditPack {
   description: string | null;
   credits: number;
   price: number;
+  price_usd: number | null;
   validity_days: number;
   sort_order: number;
 }
@@ -47,6 +57,7 @@ const staggerContainer = {
 const Pricing = () => {
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const { currency, format } = useCurrency();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [creditPacks, setCreditPacks] = useState<CreditPack[]>([]);
@@ -68,12 +79,28 @@ const Pricing = () => {
   };
   const bookmakerHref = returnBookId ? `/bookmaker/create?book=${encodeURIComponent(returnBookId)}` : null;
 
+  const planPrice = (key: SubscriptionPlanKey) =>
+    currency === "USD" ? PLAN_PRICING[key].usd : PLAN_PRICING[key].ngn;
+  const planSavings = (key: SubscriptionPlanKey) =>
+    formatSavings(PLAN_PRICING[key], currency);
+
+  // NGN keeps its 7.5% VAT; USD is charged exactly as listed. Both show the
+  // processing-fee note so the checkout total never comes as a surprise.
+  const feeNote = (
+    <div className="space-y-0.5">
+      {currency === "NGN" && (
+        <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+      )}
+      <div className="text-xs text-muted-foreground">{PROCESSING_FEE_NOTE}</div>
+    </div>
+  );
+
   useEffect(() => {
     const fetchPacks = async () => {
       try {
         const { data, error } = await supabase
           .from("audit_credit_packs")
-          .select("id,name,description,credits,price,validity_days,sort_order")
+          .select("id,name,description,credits,price,price_usd,validity_days,sort_order")
           .order("sort_order");
         if (error) throw error;
         setCreditPacks((data ?? []) as CreditPack[]);
@@ -90,7 +117,7 @@ const Pricing = () => {
   const paystackHookConfig = {
     publicKey: PAYSTACK_PUBLIC_KEY,
     email: profile?.email ?? user?.email ?? "",
-    currency: "NGN" as const,
+    currency,
   };
   const initializePayment = usePaystackPayment(paystackHookConfig);
 
@@ -101,10 +128,9 @@ const Pricing = () => {
     }
     setB2bProcessing(true);
     const reference = `INV-B2B-${user.id.slice(0, 8)}-${Date.now()}`;
-    const amount = 1440000;
-    const vatAmount = Math.round(amount * VAT_RATE);
-    const totalWithVat = amount + vatAmount;
-    const amountKobo = Math.round(totalWithVat * 100);
+    const amount = planPrice("b2b_quarterly");
+    const total = checkoutTotal(amount, currency);
+    const amountKobo = toMinorUnits(total);
 
     initializePayment({
       config: {
@@ -114,6 +140,7 @@ const Pricing = () => {
           payment_type: "subscription",
           user_id: user.id,
           plan_type: "b2b_quarterly",
+          currency,
           custom_fields: [
             { display_name: "Plan", variable_name: "plan_type", value: "b2b_quarterly" },
             { display_name: "User ID", variable_name: "user_id", value: user.id },
@@ -218,9 +245,9 @@ const Pricing = () => {
                       <div className="flex items-baseline justify-between mb-2">
                         <span className="text-sm font-medium">1-Month Plan</span>
                         <div className="text-right">
-                          <span className="text-2xl font-bold text-foreground">₦38,250</span>
+                          <span className="text-2xl font-bold text-foreground">{format(planPrice("monthly"))}</span>
                           <span className="text-sm text-muted-foreground"> / month</span>
-                          <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                          {feeNote}
                           <div className="text-xs text-primary font-medium">4 ebooks / month</div>
                         </div>
                       </div>
@@ -233,14 +260,14 @@ const Pricing = () => {
 
                     <div className="bg-accent/10 rounded-lg p-4 border-2 border-accent/30 relative">
                       <Badge className="absolute -top-2 -right-2 bg-accent text-accent-foreground">
-                        Save ₦12,750
+                        {planSavings("quarterly")}
                       </Badge>
                       <div className="flex items-baseline justify-between mb-2">
                         <span className="text-sm font-medium">3-Month Plan</span>
                         <div className="text-right">
-                          <span className="text-2xl font-bold text-foreground">₦102,000</span>
+                          <span className="text-2xl font-bold text-foreground">{format(planPrice("quarterly"))}</span>
                           <span className="text-sm text-muted-foreground"> / 3 months</span>
-                          <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                          {feeNote}
                           <div className="text-xs text-primary font-medium">8 ebooks / quarter</div>
                         </div>
                       </div>
@@ -253,14 +280,14 @@ const Pricing = () => {
 
                     <div className="bg-accent/10 rounded-lg p-4 border-2 border-accent/30 relative">
                       <Badge className="absolute -top-2 -right-2 bg-accent text-accent-foreground">
-                        Save ₦38,250
+                        {planSavings("biennial")}
                       </Badge>
                       <div className="flex items-baseline justify-between mb-2">
                         <span className="text-sm font-medium">6-Month Plan</span>
                         <div className="text-right">
-                          <span className="text-2xl font-bold text-foreground">₦191,250</span>
+                          <span className="text-2xl font-bold text-foreground">{format(planPrice("biennial"))}</span>
                           <span className="text-sm text-muted-foreground"> / 6 months</span>
-                          <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                          {feeNote}
                           <div className="text-xs text-primary font-medium">16 ebooks / 6 months</div>
                         </div>
                       </div>
@@ -273,14 +300,14 @@ const Pricing = () => {
 
                     <div className="bg-investours-gold/10 rounded-lg p-4 border-2 border-investours-gold/30 relative">
                       <Badge className="absolute -top-2 -right-2 bg-investours-gold text-foreground">
-                        Save ₦76,500
+                        {planSavings("annual")}
                       </Badge>
                       <div className="flex items-baseline justify-between mb-2">
                         <span className="text-sm font-medium">12-Month Plan</span>
                         <div className="text-right">
-                          <span className="text-2xl font-bold text-foreground">₦382,500</span>
+                          <span className="text-2xl font-bold text-foreground">{format(planPrice("annual"))}</span>
                           <span className="text-sm text-muted-foreground"> / 12 months</span>
-                          <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                          {feeNote}
                           <div className="text-xs text-primary font-medium">32 ebooks / year</div>
                         </div>
                       </div>
@@ -298,9 +325,9 @@ const Pricing = () => {
                       <div className="flex items-baseline justify-between mb-2">
                         <span className="text-sm font-medium">B2B Subscription</span>
                         <div className="text-right">
-                          <span className="text-2xl font-bold text-foreground">₦1,440,000</span>
+                          <span className="text-2xl font-bold text-foreground">{format(planPrice("b2b_quarterly"))}</span>
                           <span className="text-sm text-muted-foreground"> / 12 months</span>
-                          <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                          {feeNote}
                           <div className="text-xs text-primary font-medium">Unlimited ebooks for your team</div>
                         </div>
                       </div>
@@ -413,13 +440,17 @@ const Pricing = () => {
                                   : "Annual Credit Pack"}
                               </span>
                               <div className="text-right">
-                                <span className="text-xl font-bold text-foreground">₦{pack.price.toLocaleString()}</span>
+                                <span className="text-xl font-bold text-foreground">{format(creditPackPrice(pack, currency))}</span>
                                 <span className="text-sm text-muted-foreground"> one-time</span>
                               </div>
                             </div>
-                            <div className="text-xs text-muted-foreground mb-3">
+                            <div className="text-xs text-muted-foreground mb-1">
                               {pack.credits} Platform Credits · Valid {pack.validity_days} Days
                             </div>
+                            {currency === "NGN" && (
+                              <div className="text-xs text-muted-foreground mb-1">+ 7.5% VAT at checkout</div>
+                            )}
+                            <div className="text-xs text-muted-foreground mb-3">{PROCESSING_FEE_NOTE}</div>
                             <Link to={packsHref}>
                               <Button
                                 variant={isAnnual ? "default" : isStandard ? "accent" : "default"}

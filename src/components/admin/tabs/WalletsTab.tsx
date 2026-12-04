@@ -32,6 +32,7 @@ import {
 import { Loader2, Wallet, Plus, Minus, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { formatMoney } from "@/lib/pricing";
 
 const WalletsTab = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,19 +65,29 @@ const WalletsTab = () => {
       if (walletsError) throw walletsError;
 
       // Fetch profiles for all wallet users
-      const userIds = walletsData?.map(wallet => wallet.user_id).filter(Boolean) || [];
-      const { data: profilesData, error: profilesError } = await supabase
-        .from("profiles")
-        .select("id, full_name, email")
-        .in("id", userIds);
-
-      if (profilesError) throw profilesError;
+      const userIds = Array.from(
+        new Set((walletsData ?? []).map((wallet) => wallet.user_id).filter(Boolean))
+      );
+      let profilesData: Array<{ id: string; full_name: string | null; email: string | null }> = [];
+      if (userIds.length > 0) {
+        const profileBatches = await Promise.all(
+          Array.from({ length: Math.ceil(userIds.length / 100) }, (_, index) =>
+            supabase
+              .from("profiles")
+              .select("id, full_name, email")
+              .in("id", userIds.slice(index * 100, (index + 1) * 100))
+          )
+        );
+        const profilesError = profileBatches.find(({ error }) => error)?.error;
+        if (profilesError) throw profilesError;
+        profilesData = profileBatches.flatMap(({ data }) => data ?? []);
+      }
 
       // Combine wallets with profile data
-      const walletsWithProfiles = walletsData?.map(wallet => ({
+      const walletsWithProfiles = (walletsData ?? []).map((wallet) => ({
         ...wallet,
-        profile: profilesData?.find(profile => profile.id === wallet.user_id) || null
-      })) || [];
+        profile: profilesData.find((profile) => profile.id === wallet.user_id) || null,
+      }));
 
       setWallets(walletsWithProfiles);
     } catch (error) {
@@ -206,9 +217,9 @@ const WalletsTab = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>User</TableHead>
-                  <TableHead>User Wallet Balance</TableHead>
+                  <TableHead>User Wallet (NGN)</TableHead>
                   <TableHead>Gem Points</TableHead>
-                  <TableHead>GFE Wallet Balance</TableHead>
+                  <TableHead>USD Wallet</TableHead>
                   <TableHead>Updated At</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -230,9 +241,9 @@ const WalletsTab = () => {
                           {wallet.profile?.email}
                         </span>
                       </TableCell>
-                      <TableCell>₦{wallet.user_wallet_balance?.toLocaleString()}</TableCell>
-                      <TableCell>{wallet.gem_points?.toLocaleString()}</TableCell>
-                      <TableCell>₦{wallet.gfe_wallet_balance?.toLocaleString()}</TableCell>
+                      <TableCell>{formatMoney(Number(wallet.user_wallet_balance ?? 0), "NGN")}</TableCell>
+                      <TableCell>{Number(wallet.gem_points ?? 0).toLocaleString()}</TableCell>
+                      <TableCell>{formatMoney(Number(wallet.gfe_wallet_balance ?? 0), "USD")}</TableCell>
                       <TableCell>
                         {new Date(wallet.updated_at).toLocaleDateString()}
                       </TableCell>
@@ -295,8 +306,8 @@ const WalletsTab = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="user_wallet">User Wallet</SelectItem>
-                  <SelectItem value="gfe_wallet">GFE Wallet</SelectItem>
+                  <SelectItem value="user_wallet">User Wallet (NGN)</SelectItem>
+                  <SelectItem value="gfe_wallet">USD Wallet</SelectItem>
                 </SelectContent>
               </Select>
             </div>

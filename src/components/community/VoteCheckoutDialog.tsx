@@ -12,6 +12,8 @@ import {
 import { SubscriptionPayment } from "@/components/SubscriptionPayment";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { PROCESSING_FEE_NOTE } from "@/lib/pricing";
 import { VOTING_TIERS } from "@/lib/voting";
 import { CreditPackCheckout } from "./CreditPackCheckout";
 
@@ -59,6 +61,7 @@ export function VoteCheckoutDialog({
 }: VoteCheckoutDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const navigate = useNavigate();
   const [view, setView] = useState<View>("choose");
   const [plan, setPlan] = useState<PlanType>("monthly");
@@ -137,7 +140,9 @@ export function VoteCheckoutDialog({
               "Your allowance refreshes at the start of every stage, and higher tiers get more votes. Pay here without leaving the community."}
             {view === "subscribe" && "Choose a plan & voting power, then complete payment below."}
             {view === "pack" &&
-              "Pay-as-you-go Credits. Each pack also grants voting power for the stage. Prices exclude 7.5% VAT."}
+              `Pay-as-you-go Credits. Each pack also grants voting power for the stage. ${
+                currency === "NGN" ? "Prices exclude 7.5% VAT." : "Prices are shown in USD."
+              } ${PROCESSING_FEE_NOTE}`}
           </DialogDescription>
         </DialogHeader>
 

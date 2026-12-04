@@ -28,6 +28,8 @@ import { BookmakerPurchaseDialog } from "@/components/bookmaker/BookmakerPurchas
 import { createBlankBook, LENGTH_OPTIONS } from "@/lib/bookmaker";
 import CommunitySection from "@/components/home/CommunitySection";
 import { useHomepageCtaVisibility } from "@/hooks/useHomepageCtaVisibility";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { CREDIT_PACK_USD_PRICES, formatMoney } from "@/lib/pricing";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -112,6 +114,8 @@ const BookmakerLanding = () => {
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const { pathname } = useLocation();
   const { challengeVisible, partnerVisible } = useHomepageCtaVisibility();
+  const { currency } = useCurrency();
+  const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
 
   // This page is both the home page (/home) and the Bookmaker product page
   // (/bookmaker). The activity feed belongs on the home page only.
@@ -190,7 +194,7 @@ const BookmakerLanding = () => {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:gap-x-5 sm:text-sm lg:justify-start">
               <span className="flex items-center gap-1.5">
-                <Coins className="h-4 w-4 shrink-0 text-primary" /> AI credits from as low as ₦2,720
+                <Coins className="h-4 w-4 shrink-0 text-primary" /> AI credits from as low as {formatMoney(starterPrice, currency)}
               </span>
             </div>
           </div>
@@ -386,7 +390,7 @@ const BookmakerLanding = () => {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-primary-foreground/70">
-                Buy AI Credits &amp; Create Your First Ebook → credits as low as ₦2,720
+                Buy AI Credits &amp; Create Your First Ebook → credits as low as {formatMoney(starterPrice, currency)}
               </p>
             </CardContent>
           </Card>

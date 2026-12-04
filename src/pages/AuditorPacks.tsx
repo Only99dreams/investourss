@@ -16,10 +16,19 @@ import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
 import { Footer } from "@/components/ui/Footer";
 import { DEFAULT_ACCESS, type AuditAccess } from "@/lib/auditor";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import {
+  PLAN_PRICING,
+  PROCESSING_FEE_NOTE,
+  checkoutTotal,
+  creditPackPrice,
+  formatMoney,
+  roundMoney,
+  toMinorUnits,
+} from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
-const VAT_RATE = 0.075;
 
 interface CreditPack {
   id: string;
@@ -27,6 +36,7 @@ interface CreditPack {
   description: string | null;
   credits: number;
   price: number;
+  price_usd: number | null;
   validity_days: number;
   sort_order: number;
 }
@@ -54,6 +64,7 @@ interface PackOrder {
   discount_amount?: number;
   discount_percentage?: number;
   vat_amount?: number;
+  currency: "NGN" | "USD";
   reference: string;
   status: string;
   created_at: string;
@@ -64,6 +75,7 @@ const AuditorPacks = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
+  const { currency } = useCurrency();
 
   // Return to the in-progress ebook when the purchase started in Bookmaker.
   const returnBookId = searchParams.get("book");
@@ -89,9 +101,13 @@ const AuditorPacks = () => {
     credit_pack_name: string | null;
   } | null>(null);
 
+  const packPrice = (pack: CreditPack) => creditPackPrice(pack, currency);
   const discountFor = (price: number) =>
-    appliedPromo ? Math.round((price * appliedPromo.discount_percentage) / 100) : 0;
-  const priceAfterPromo = (price: number) => Math.max(price - discountFor(price), 0);
+    appliedPromo
+      ? roundMoney((price * appliedPromo.discount_percentage) / 100, currency)
+      : 0;
+  const priceAfterPromo = (price: number) =>
+    roundMoney(Math.max(price - discountFor(price), 0), currency);
 
   const applyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
@@ -151,7 +167,7 @@ const AuditorPacks = () => {
   const loadData = useCallback(async () => {
     try {
       const [packsRes, accessRes] = await Promise.all([
-        supabase.from("audit_credit_packs").select("id,name,description,credits,price,validity_days,sort_order").order("sort_order"),
+        supabase.from("audit_credit_packs").select("id,name,description,credits,price,price_usd,validity_days,sort_order").order("sort_order"),
         supabase.rpc("get_audit_access"),
       ]);
       if (packsRes.error) throw packsRes.error;
@@ -180,11 +196,11 @@ const AuditorPacks = () => {
   const paystackHookConfig = {
     publicKey: PAYSTACK_PUBLIC_KEY,
     email: profile?.email ?? user?.email ?? "",
-    currency: "NGN" as const,
+    currency,
   };
   const initializePayment = usePaystackPayment(paystackHookConfig);
 
-  const openPaystack = (reference: string, amountKobo: number, packName: string) => {
+  const openPaystack = (reference: string, amountMinor: number, packName: string) => {
     if (!user) {
       toast({ title: "Login Required", description: "Please log in to continue.", variant: "destructive" });
       return;
@@ -192,11 +208,12 @@ const AuditorPacks = () => {
     initializePayment({
       config: {
         reference,
-        amount: amountKobo,
+        amount: amountMinor,
         metadata: {
           payment_type: "audit_pack",
           user_id: user.id,
           pack_name: packName,
+          currency,
           custom_fields: [
             { display_name: "Pack", variable_name: "pack_name", value: packName },
             { display_name: "User ID", variable_name: "user_id", value: user.id },
@@ -204,7 +221,7 @@ const AuditorPacks = () => {
         },
       },
       onSuccess: (transaction: PaystackTransaction) => {
-        activatePack(transaction.reference ?? reference, amountKobo);
+        activatePack(transaction.reference ?? reference, amountMinor);
       },
       onClose: () => {
         toast({ title: "Payment Cancelled", description: "You closed the payment window. You can retry below." });
@@ -300,12 +317,14 @@ const AuditorPacks = () => {
       const { data, error } = await supabase.rpc("purchase_audit_pack", {
         p_pack_id: pack.id,
         p_promo_code_id: appliedPromo?.promo_code_id ?? null,
+        p_currency: currency,
       });
       if (error) throw error;
       const result = data as {
         success: boolean; message?: string; order_id?: string; reference?: string;
         pack_name?: string; amount?: number; original_amount?: number;
         discount_amount?: number; discount_percentage?: number; credits?: number; free?: boolean;
+        currency?: string;
       };
       if (!result?.success) throw new Error(result?.message || "Purchase failed");
 
@@ -322,10 +341,11 @@ const AuditorPacks = () => {
       }
 
       const reference = result.reference ?? "";
-      const amount = result.amount ?? priceAfterPromo(pack.price);
-      const vatAmount = Math.round(amount * VAT_RATE);
-      const totalWithVat = amount + vatAmount;
-      const amountKobo = Math.round(totalWithVat * 100); // Paystack uses kobo
+      const orderCurrency = result.currency === "USD" ? "USD" : currency;
+      const amount = result.amount ?? priceAfterPromo(packPrice(pack));
+      const vatAmount = orderCurrency === "NGN" ? roundMoney(amount * 0.075, "NGN") : 0;
+      const totalWithVat = checkoutTotal(amount, orderCurrency);
+      const amountMinor = toMinorUnits(totalWithVat);
 
       setActivationFailed(false);
       setPendingOrder({
@@ -334,16 +354,17 @@ const AuditorPacks = () => {
         pack_name: result.pack_name ?? pack.name,
         credits: result.credits ?? pack.credits,
         amount: totalWithVat,
-        original_amount: result.original_amount ?? pack.price,
-        discount_amount: result.discount_amount ?? discountFor(pack.price),
+        original_amount: result.original_amount ?? packPrice(pack),
+        discount_amount: result.discount_amount ?? discountFor(packPrice(pack)),
         discount_percentage: result.discount_percentage ?? appliedPromo?.discount_percentage ?? 0,
         vat_amount: vatAmount,
+        currency: orderCurrency,
         reference,
         status: "pending",
         created_at: new Date().toISOString(),
       });
 
-      openPaystack(reference, amountKobo, result.pack_name ?? pack.name);
+      openPaystack(reference, amountMinor, result.pack_name ?? pack.name);
     } catch (err) {
       toast({
         title: "Error",
@@ -463,24 +484,27 @@ const AuditorPacks = () => {
                       {appliedPromo && promoApplies ? (
                         <>
                           <span className="text-3xl font-bold">
-                            ₦{priceAfterPromo(pack.price).toLocaleString()}
+                            {formatMoney(priceAfterPromo(packPrice(pack)), currency)}
                           </span>
                           <span className="ml-2 text-sm text-muted-foreground line-through">
-                            ₦{pack.price.toLocaleString()}
+                            {formatMoney(packPrice(pack), currency)}
                           </span>
                           <div className="text-xs font-medium text-emerald-600">
-                            You save ₦{discountFor(pack.price).toLocaleString()} (
+                            You save {formatMoney(discountFor(packPrice(pack)), currency)} (
                             {appliedPromo.discount_percentage}%)
                           </div>
                         </>
                       ) : (
                         <>
-                          <span className="text-3xl font-bold">₦{pack.price.toLocaleString()}</span>
+                          <span className="text-3xl font-bold">{formatMoney(packPrice(pack), currency)}</span>
                           <span className="text-muted-foreground text-sm"> one-time</span>
                         </>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                    {currency === "NGN" && (
+                      <div className="text-xs text-muted-foreground">+ 7.5% VAT at checkout</div>
+                    )}
+                    <div className="text-xs text-muted-foreground">{PROCESSING_FEE_NOTE}</div>
                   </CardHeader>
                   <CardContent className="flex flex-col flex-1">
                     <ul className="space-y-2 text-sm flex-1 mb-4">
@@ -528,7 +552,8 @@ const AuditorPacks = () => {
                 Complete Your Payment
               </CardTitle>
               <CardDescription>
-                Pay <strong>₦{pendingOrder.amount.toLocaleString()}</strong> (incl. 7.5% VAT) for {pendingOrder.pack_name} securely via
+                Pay <strong>{formatMoney(pendingOrder.amount, pendingOrder.currency)}</strong>
+                {pendingOrder.currency === "NGN" ? " (incl. 7.5% VAT)" : ""} for {pendingOrder.pack_name} securely via
                 Paystack — your credits activate instantly.
               </CardDescription>
             </CardHeader>
@@ -536,7 +561,13 @@ const AuditorPacks = () => {
               <div className="rounded-lg border bg-card p-4 text-sm space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{pendingOrder.pack_name}:</span>
-                  <span>₦{Math.round(pendingOrder.amount - (pendingOrder.vat_amount ?? 0)).toLocaleString()}</span>
+                  <span>
+                    {formatMoney(
+                      pendingOrder.original_amount ??
+                        Math.max(pendingOrder.amount - (pendingOrder.vat_amount ?? 0), 0),
+                      pendingOrder.currency,
+                    )}
+                  </span>
                 </div>
                 {pendingOrder.discount_amount ? (
                   <div className="flex justify-between text-emerald-600">
@@ -547,17 +578,20 @@ const AuditorPacks = () => {
                         : ""}
                       :
                     </span>
-                    <span>-₦{pendingOrder.discount_amount.toLocaleString()}</span>
+                    <span>-{formatMoney(pendingOrder.discount_amount, pendingOrder.currency)}</span>
                   </div>
                 ) : null}
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">VAT (7.5%):</span>
-                  <span>₦{(pendingOrder.vat_amount ?? 0).toLocaleString()}</span>
-                </div>
+                {pendingOrder.currency === "NGN" && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">VAT (7.5%):</span>
+                    <span>{formatMoney(pendingOrder.vat_amount ?? 0, pendingOrder.currency)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-bold border-t border-primary/10 pt-1.5 mt-1.5">
                   <span>Total Payable:</span>
-                  <span className="text-primary">₦{pendingOrder.amount.toLocaleString()}</span>
+                  <span className="text-primary">{formatMoney(pendingOrder.amount, pendingOrder.currency)}</span>
                 </div>
+                <p className="pt-1 text-xs text-muted-foreground">{PROCESSING_FEE_NOTE}</p>
               </div>
               <div className="rounded-lg border bg-card p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -573,8 +607,8 @@ const AuditorPacks = () => {
               <Button
                 onClick={() => {
                   if (activationFailed && pendingOrder.reference) {
-                    const amountKobo = Math.round(pendingOrder.amount * 100);
-                    activatePack(pendingOrder.reference, amountKobo);
+                    const amountMinor = toMinorUnits(pendingOrder.amount);
+                    activatePack(pendingOrder.reference, amountMinor);
                     return;
                   }
                   const retryPack = packs.find((p) => p.id === pendingOrder.pack_id);
@@ -605,7 +639,7 @@ const AuditorPacks = () => {
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5 mr-2" />
-                    Pay ₦{pendingOrder.amount.toLocaleString()} with Paystack
+                    Pay {formatMoney(pendingOrder.amount, pendingOrder.currency)} with Paystack
                   </>
                 )}
               </Button>
@@ -635,7 +669,7 @@ const AuditorPacks = () => {
           <p className="text-sm text-muted-foreground mb-2">Prefer unlimited access?</p>
           <Button asChild size="lg">
             <Link to="/subscribe">
-              Platform Subscription — from ₦38,250/month <ArrowRight className="w-4 h-4 ml-2" />
+              Platform Subscription — from {formatMoney(PLAN_PRICING.monthly[currency === "USD" ? "usd" : "ngn"], currency)}/month <ArrowRight className="w-4 h-4 ml-2" />
             </Link>
           </Button>
           <p className="text-xs text-muted-foreground mt-3">

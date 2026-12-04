@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
 import { Footer } from "@/components/ui/Footer";
 import CommunitySection from "@/components/home/CommunitySection";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { CREDIT_PACK_USD_PRICES, PLAN_PRICING, formatMoney } from "@/lib/pricing";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -21,7 +23,10 @@ const fadeUp = {
 
 const AuditorLanding = () => {
   const { user } = useAuth();
+  const { currency } = useCurrency();
   const { pathname } = useLocation();
+  const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
+  const monthlyPrice = currency === "USD" ? PLAN_PRICING.monthly.usd : PLAN_PRICING.monthly.ngn;
 
   // This page is routed at both /home and /auditor. The community feed is a
   // home-page section, so it stays off the auditor funnel.
@@ -133,7 +138,7 @@ const AuditorLanding = () => {
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
                   Share your idea by text or voice note. Start with an outline, then write, edit and
                   design a complete ebook with useful visuals, a cover and a smartphone-friendly PDF.
-                  AI credits from as low as ₦2,720, used only when the AI writes.
+                  AI credits from as low as {formatMoney(starterPrice, currency)}, used only when the AI writes.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1.5"><Mic className="w-3.5 h-3.5 text-primary" /> Voice or text ideas</span>
@@ -215,7 +220,7 @@ const AuditorLanding = () => {
                   ))}
                 </ul>
                 <div className="mt-4 rounded-lg bg-card border p-3 text-sm">
-                  <p className="font-medium mb-1">Platform Subscription — from ₦38,250/month</p>
+                  <p className="font-medium mb-1">Platform Subscription — from {formatMoney(monthlyPrice, currency)}/month</p>
                   <p className="text-xs text-muted-foreground mb-3">
                     Unlimited audits, weekly monitoring, unlimited reports & priority support.
                   </p>
@@ -224,7 +229,7 @@ const AuditorLanding = () => {
                       <Link to="/subscribe">Subscribe</Link>
                     </Button>
                     <Button asChild size="sm" variant="outline" className="w-full whitespace-normal">
-                      <Link to="/auditor/packs">Or buy Platform Credits from ₦2,720</Link>
+                      <Link to="/auditor/packs">Or buy Platform Credits from {formatMoney(starterPrice, currency)}</Link>
                     </Button>
                   </div>
                 </div>

@@ -42,6 +42,8 @@ import {
   resolveTemplate,
 } from "@/lib/certificateTemplates";
 import { getVideoEmbedUrl } from "@/lib/videoEmbed";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { PLAN_PRICING, formatMoney } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -88,6 +90,7 @@ interface CertificationRequestRow {
  */
 export function RequestCertificateSection() {
   const { user, profile, refreshProfile } = useAuth();
+  const { currency } = useCurrency();
   const [courses, setCourses] = useState<CertificationCourse[]>([]);
   const [videos, setVideos] = useState<CertificationVideo[]>([]);
   const [templates, setTemplates] = useState<CertificateTemplate[]>(DEFAULT_CERTIFICATE_TEMPLATES);
@@ -671,6 +674,7 @@ export function RequestCertificateSection() {
           <div className="grid grid-cols-2 gap-2">
             {PLAN_ORDER.map((key) => {
               const detail = SUBSCRIPTION_PLANS[key];
+              const price = currency === "USD" ? PLAN_PRICING[key].usd : detail.price;
               const selected = plan === key;
               return (
                 <Button
@@ -688,7 +692,7 @@ export function RequestCertificateSection() {
                       selected ? "opacity-90" : "text-muted-foreground",
                     )}
                   >
-                    ₦{detail.price.toLocaleString()} / {detail.period}
+                    {formatMoney(price, currency)} / {detail.period}
                   </span>
                 </Button>
               );

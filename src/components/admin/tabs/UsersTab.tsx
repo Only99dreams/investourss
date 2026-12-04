@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Search, Loader2, MoreVertical, Pencil, CheckCircle, XCircle, PieChart, Eye, Wallet, ReceiptText, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
+import { formatMoney } from "@/lib/pricing";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -677,17 +678,17 @@ const UsersTab = () => {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="rounded-lg border bg-background/60 p-3">
-                    <p className="text-xs text-muted-foreground">User Wallet Balance</p>
-                    <p className="text-lg font-bold">{formatNaira(wallet.user_wallet_balance)}</p>
+                    <p className="text-xs text-muted-foreground">User Wallet (NGN)</p>
+                    <p className="text-lg font-bold">{formatMoney(Number(wallet.user_wallet_balance || 0), "NGN")}</p>
                   </div>
                   <div className="rounded-lg border bg-background/60 p-3">
-                    <p className="text-xs text-muted-foreground">GFE Wallet Balance</p>
-                    <p className="text-lg font-bold">{formatNaira(wallet.gfe_wallet_balance)}</p>
+                    <p className="text-xs text-muted-foreground">USD Wallet</p>
+                    <p className="text-lg font-bold">{formatMoney(Number(wallet.gfe_wallet_balance || 0), "USD")}</p>
                   </div>
                   <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                    <p className="text-xs text-muted-foreground">Total Wallet Balance</p>
-                    <p className="text-lg font-bold text-primary">
-                      {formatNaira(Number(wallet.user_wallet_balance || 0) + Number(wallet.gfe_wallet_balance || 0))}
+                    <p className="text-xs text-muted-foreground">User Wallet + USD Wallet</p>
+                    <p className="text-sm font-bold text-primary">
+                      {formatMoney(Number(wallet.user_wallet_balance || 0), "NGN")} + {formatMoney(Number(wallet.gfe_wallet_balance || 0), "USD")}
                     </p>
                   </div>
                   <div className="rounded-lg border bg-background/60 p-3">

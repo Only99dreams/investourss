@@ -11,6 +11,14 @@ import { isActiveSubscriber } from '@/lib/subscription';
 import { SubscriptionPayment } from '@/components/SubscriptionPayment';
 import Header from '@/components/Header';
 import { Footer } from '@/components/ui/Footer';
+import { useCurrency } from '@/contexts/CurrencyContext';
+import {
+  PLAN_PRICING,
+  PROCESSING_FEE_NOTE,
+  VAT_RATE,
+  formatMoney,
+  formatSavings,
+} from '@/lib/pricing';
 import { cn } from '@/lib/utils';
 
 const planHierarchy: Record<string, number> = {
@@ -25,6 +33,7 @@ const SubscriptionPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, profile } = useAuth();
+  const { currency, format } = useCurrency();
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'quarterly' | 'biennial' | 'annual' | 'b2b_quarterly' | null>(null);
 
   // Purchase started from Bookmaker: return to the ebook when it finishes.
@@ -250,8 +259,11 @@ const SubscriptionPage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {plans.map((plan, index) => {
             const Icon = plan.icon;
-            const vatAmount = Math.round(plan.price * 0.075);
-            const totalWithVat = plan.price + vatAmount;
+            const planPricing = PLAN_PRICING[plan.key];
+            const basePrice = currency === 'USD' ? planPricing.usd : planPricing.ngn;
+            const vatAmount = currency === 'NGN' ? Math.round(basePrice * VAT_RATE) : 0;
+            const totalWithVat = basePrice + vatAmount;
+            const savings = formatSavings(planPricing, currency);
             const planLevel = planHierarchy[plan.key];
             const isCurrentPlan = isSubscriber && currentSubType === plan.key;
             const isLowerPlan = isSubscriber && planLevel <= currentPlanLevel;
@@ -309,14 +321,19 @@ const SubscriptionPage = () => {
                     <CardDescription className="text-sm">{plan.description}</CardDescription>
                     <div className="mt-4 space-y-1">
                       <div>
-                        <span className="text-3xl sm:text-4xl font-bold">₦{plan.price.toLocaleString()}</span>
+                        <span className="text-3xl sm:text-4xl font-bold">{format(basePrice)}</span>
                         <span className="text-muted-foreground text-sm"> / {plan.period}</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        + ₦{vatAmount.toLocaleString()} VAT (7.5%) = <span className="font-semibold text-foreground">₦{totalWithVat.toLocaleString()}</span> at checkout
-                      </div>
-                      {plan.savings && (
-                        <div className="text-sm text-green-600 font-semibold">{plan.savings}</div>
+                      {currency === 'NGN' && (
+                        <div className="text-xs text-muted-foreground">
+                          + {formatMoney(vatAmount, 'NGN')} VAT (7.5%) ={' '}
+                          <span className="font-semibold text-foreground">{formatMoney(totalWithVat, 'NGN')}</span>{' '}
+                          at checkout
+                        </div>
+                      )}
+                      <div className="text-xs text-muted-foreground">{PROCESSING_FEE_NOTE}</div>
+                      {savings && (
+                        <div className="text-sm text-green-600 font-semibold">{savings}</div>
                       )}
                     </div>
                   </CardHeader>
@@ -388,7 +405,10 @@ const SubscriptionPage = () => {
             Plan allowances cover ebook creation only. Audiobook narration is paid with platform credits from a credit pack.
           </p>
           <p className="text-xs text-muted-foreground mb-4">
-            All prices are exclusive of 7.5% VAT. VAT will be calculated and shown at checkout.
+            {currency === 'NGN'
+              ? 'NGN prices are exclusive of 7.5% VAT, which is calculated at checkout. '
+              : ''}
+            {PROCESSING_FEE_NOTE}
           </p>
           <Button variant="outline" onClick={() => navigate('/pricing')}>
             <ArrowLeft className="w-4 h-4 mr-2" />

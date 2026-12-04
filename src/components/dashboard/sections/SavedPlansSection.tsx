@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { FileText, Eye, Download, Trash2, Loader2, AlertCircle, BookOpen, Crown, Lock } from "lucide-react";
 import { downloadPDF } from "@/lib/planExport";
 import { isActiveSubscriber } from "@/lib/subscription";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { PLAN_PRICING, formatMoney } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 interface SavedPlan {
@@ -27,7 +29,9 @@ const FREE_SAVE_LIMIT = 3;
 export function SavedPlansSection() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const navigate = useNavigate();
+  const monthlyPrice = currency === "USD" ? PLAN_PRICING.monthly.usd : PLAN_PRICING.monthly.ngn;
   const [plans, setPlans] = useState<SavedPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -125,7 +129,7 @@ export function SavedPlansSection() {
                 </p>
                 <p className="text-sm text-amber-700 mt-1.5 italic">
                   Unlock <Lock className="w-3 h-3 inline-block align-text-top" /> Download (PDF) with{" "}
-                  <strong className="not-italic">₦38,250 1-Month Plan</strong>
+                  <strong className="not-italic">{formatMoney(monthlyPrice, currency)} 1-Month Plan</strong>
                 </p>
               </div>
               <Button size="sm" variant="default" onClick={() => navigate("/pricing")}>

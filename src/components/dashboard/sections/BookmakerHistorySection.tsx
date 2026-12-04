@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CoverPreview } from "@/components/bookmaker/CoverPreview";
 import { BookmakerPurchaseDialog } from "@/components/bookmaker/BookmakerPurchaseDialog";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { CREDIT_PACK_USD_PRICES, formatMoney } from "@/lib/pricing";
 import {
   DEFAULT_ENTITLEMENT,
   type BookmakerBook,
@@ -42,7 +44,9 @@ import { openBookPrintPreview } from "@/lib/bookExport";
 export function BookmakerHistorySection() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { currency } = useCurrency();
   const navigate = useNavigate();
+  const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
   const [books, setBooks] = useState<BookmakerBook[]>([]);
   const [entitlement, setEntitlement] = useState<BookmakerEntitlement>(DEFAULT_ENTITLEMENT);
   const [loading, setLoading] = useState(true);
@@ -258,7 +262,7 @@ export function BookmakerHistorySection() {
             <Button onClick={() => navigate("/bookmaker/create")} size="lg" className="gap-2">
               <Sparkles className="h-4 w-4" /> Create your first ebook
             </Button>
-            <p className="text-xs text-muted-foreground">AI credits from as low as ₦2,720.</p>
+            <p className="text-xs text-muted-foreground">AI credits from as low as {formatMoney(starterPrice, currency)}.</p>
           </CardContent>
         </Card>
       ) : (
