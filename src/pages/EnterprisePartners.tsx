@@ -20,9 +20,21 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Footer } from "@/components/ui/Footer";
 import { formatNaira } from "@/lib/ambassadorTiers";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { CREDIT_PACK_USD_PRICES, PLAN_PRICING, type Currency } from "@/lib/pricing";
 import { isActiveSubscriber } from "@/lib/subscription";
 import Header from "@/components/Header";
 import FHAChatroomHub from "@/components/home/FHAChatroomHub";
+
+const formatPartnerAmount = (naira: number, dollars: number, currency: Currency) =>
+  currency === "USD"
+    ? new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: Number.isInteger(dollars) ? 0 : 2,
+        maximumFractionDigits: 2,
+      }).format(dollars)
+    : formatNaira(naira);
 
 const WhoCanJoinSection = ({ items }: { items: string[] }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -37,11 +49,15 @@ const WhoCanJoinSection = ({ items }: { items: string[] }) => (
   </div>
 );
 
-const HowItWorksSteps = [
+const getHowItWorksSteps = (currency: Currency) => [
   {
     title: "Join the Enterprise Partners Program",
     description:
-      "Activate your membership once with the 3-Month Plan of ₦102,000 or a higher plan depending on choice duration, and gain access to the Enterprise Partner mentorship programme.",
+      `Activate your membership once with the 3-Month Plan of ${formatPartnerAmount(
+        PLAN_PRICING.quarterly.ngn,
+        PLAN_PRICING.quarterly.usd,
+        currency,
+      )} or a higher plan depending on choice duration, and gain access to the Enterprise Partner mentorship programme.`,
   },
   {
     title: "Learn, Create and Promote",
@@ -89,39 +105,42 @@ const commissionHighlights = [
 type PartnerTier = {
   name: string;
   icon: string;
-  monthlyIncome: number;
   quarterlyIncome: number;
+  quarterlyIncomeUsd: number;
   rewards: string;
+  rewardGrant?: { naira: number; dollars: number };
 };
 
 const PARTNER_TIERS: PartnerTier[] = [
   {
     name: "Star",
     icon: "⭐",
-    monthlyIncome: 244800,
-    quarterlyIncome: 734400,
+    quarterlyIncome: 688500,
+    quarterlyIncomeUsd: 540,
     rewards: "Laptop + Branded Wears",
   },
   {
     name: "Bronze",
     icon: "🥉",
-    monthlyIncome: 489600,
-    quarterlyIncome: 1468800,
+    quarterlyIncome: 1377000,
+    quarterlyIncomeUsd: 1080,
     rewards: "iPhone + Branded Wears",
   },
   {
     name: "Silver",
     icon: "🥈",
-    monthlyIncome: 734400,
-    quarterlyIncome: 2203200,
-    rewards: "₦1,000,000 Growth Grant + Branded Wears",
+    quarterlyIncome: 2754000,
+    quarterlyIncomeUsd: 2160,
+    rewards: "Growth Grant + Branded Wears",
+    rewardGrant: { naira: 1000000, dollars: 784.31 },
   },
   {
     name: "Gold",
     icon: "🥇",
-    monthlyIncome: 979200,
-    quarterlyIncome: 2937600,
-    rewards: "₦1,500,000 Growth Grant + Branded Wears",
+    quarterlyIncome: 5508000,
+    quarterlyIncomeUsd: 4320,
+    rewards: "Growth Grant + Branded Wears",
+    rewardGrant: { naira: 1500000, dollars: 1176.47 },
   },
 ];
 
@@ -133,6 +152,8 @@ const membershipRequirements = [
 
 const EnterprisePartnersPage = () => {
   const { user, profile } = useAuth();
+  const { currency } = useCurrency();
+  const howItWorksSteps = getHowItWorksSteps(currency);
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isApplying, setIsApplying] = useState(false);
@@ -295,8 +316,15 @@ const EnterprisePartnersPage = () => {
             ))}
           </div>
           <p className="mx-auto mt-6 max-w-3xl text-center text-sm text-muted-foreground">
-            Active B2B subscribers — ₦1,440,000 for 12 months with unlimited ebooks — earn 30% recurring
-            commission on subscriptions. General users earn 10% recurring. All tiers pay 10% indirect bonus.
+            Active B2B subscribers —{" "}
+            {formatPartnerAmount(
+              PLAN_PRICING.b2b_quarterly.ngn,
+              PLAN_PRICING.b2b_quarterly.usd,
+              currency,
+            )}{" "}
+            for 12 months with unlimited ebooks — earn 30% recurring commission on
+            subscriptions. General users earn 10% recurring. All tiers pay 10% indirect
+            bonus.
           </p>
         </motion.section>
 
@@ -359,8 +387,9 @@ const EnterprisePartnersPage = () => {
               </ul>
               <p className="mt-6 text-sm text-center text-muted-foreground max-w-3xl mx-auto">
                 After completing the mentorship programme, partners may continue with any
-                paid plan, including the Starter Credit Pack of ₦2,720, subject to the
-                programme's active membership requirements.
+                paid plan, including the Starter Credit Pack of{" "}
+                {formatPartnerAmount(2720, CREDIT_PACK_USD_PRICES.starter, currency)},
+                subject to the programme's active membership requirements.
               </p>
             </CardContent>
           </Card>
@@ -380,7 +409,7 @@ const EnterprisePartnersPage = () => {
             for quarterly rewards.
           </p>
           <div className="max-w-3xl mx-auto space-y-4">
-            {HowItWorksSteps.map((step, idx) => (
+            {howItWorksSteps.map((step, idx) => (
               <div
                 key={step.title}
                 className="flex items-start gap-4 p-4 rounded-lg border border-border bg-card/60"
@@ -428,15 +457,16 @@ const EnterprisePartnersPage = () => {
           </div>
 
           <h3 className="text-center font-semibold text-foreground mb-4">
-            BookMaker Partners Income & Rewards Structure
+            BookMaker Partners Quarterly Income & Rewards Structure
           </h3>
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-sm min-w-[720px]">
               <thead className="bg-secondary/30">
                 <tr>
                   <th className="text-left py-3 px-4 font-semibold">Category</th>
-                  <th className="text-right py-3 px-4 font-semibold">Monthly Income</th>
-                  <th className="text-right py-3 px-4 font-semibold">Quarterly Income</th>
+                  <th className="text-right py-3 px-4 font-semibold">
+                    Quarterly Income ({currency === "USD" ? "$" : "₦"})
+                  </th>
                   <th className="text-left py-3 px-4 font-semibold">Rewards</th>
                 </tr>
               </thead>
@@ -453,18 +483,57 @@ const EnterprisePartnersPage = () => {
                     <td className="py-3 px-4 font-medium whitespace-nowrap">
                       {tier.icon} {tier.name}
                     </td>
-                    <td className="text-right py-3 px-4 whitespace-nowrap">
-                      {formatNaira(tier.monthlyIncome)}
-                    </td>
                     <td className="text-right py-3 px-4 font-semibold text-primary whitespace-nowrap">
-                      {formatNaira(tier.quarterlyIncome)}
+                      {formatPartnerAmount(tier.quarterlyIncome, tier.quarterlyIncomeUsd, currency)}
                     </td>
-                    <td className="py-3 px-4 text-xs">{tier.rewards}</td>
+                    <td className="py-3 px-4 text-xs">
+                      {tier.rewardGrant
+                        ? `${formatPartnerAmount(
+                            tier.rewardGrant.naira,
+                            tier.rewardGrant.dollars,
+                            currency,
+                          )} ${tier.rewards}`
+                        : tier.rewards}
+                    </td>
                   </motion.tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <Card className="mt-6 border-primary/20 bg-card/70">
+            <CardHeader>
+              <CardTitle className="text-center">How to qualify and earn your reward</CardTitle>
+            </CardHeader>
+            <CardContent className="mx-auto max-w-3xl space-y-4 text-sm text-muted-foreground">
+              <p>
+                Simply refer at least one customer to the 1-month Premium Plan every
+                working day (approximately 20 customers monthly) for three consecutive
+                months.
+              </p>
+              <p>
+                At the 30% first-time referral commission of{" "}
+                {formatPartnerAmount(11475, 9, currency)} per customer, this gives you:
+              </p>
+              <ul className="space-y-2">
+                <li>
+                  Monthly commission target: {formatPartnerAmount(229500, 180, currency)}.
+                </li>
+                <li>
+                  Quarterly commission target: {formatPartnerAmount(688500, 540, currency)}.
+                </li>
+                <li>Quarterly reward: Laptop and branded wears.</li>
+              </ul>
+              <p>
+                Want to achieve Bronze, Silver or Gold? You can reach any higher
+                quarterly income target through increased referrals, higher-value
+                subscription plans or a combination of qualifying sales.
+              </p>
+              <p className="font-medium text-foreground">
+                Your reward depends on the actual commission you generate within the
+                quarter, not simply the number of people you recruit.
+              </p>
+            </CardContent>
+          </Card>
         </motion.section>
 
         {/* CTA */}

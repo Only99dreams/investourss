@@ -2135,11 +2135,27 @@ Return only the replacement visual block.`,
           return json({ success: false, message: "This chapter has no text to narrate." }, 400);
         }
 
+        const firstChapterNumber = Math.min(...requested);
+        const title = speechText(book.title);
+        const abstract = speechText(book.outline?.abstract);
+        const importedPdfPlaceholder =
+          book.metadata?.source === "pdf_import" &&
+          /^Imported from a PDF for audiobook narration\.?$/i.test(abstract);
+        const introduction = [
+          title ? `Title: ${title}` : "",
+          abstract && !importedPdfPlaceholder ? `Abstract: ${abstract}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        const narrationContent =
+          chapterNumber === firstChapterNumber && introduction
+            ? `${introduction}\n\n${chapter.content}`
+            : chapter.content;
         const voice = String(op.metadata?.voice ?? "autumn");
         const model = String(op.metadata?.model ?? AUDIO_MODELS.en);
         const usage = createAiUsage();
         usage.ttsLanguage = String(op.metadata?.language ?? "en") === "ar" ? "ar" : "en";
-        const wav = await synthesizeChapter(chapter.content, voice, model, usage);
+        const wav = await synthesizeChapter(narrationContent, voice, model, usage);
         const parsed = parseWav(wav);
         const path = `${userId}/${bookId}/chapter-${chapterNumber}.wav`;
         await storeNarration(admin, path, wav);
@@ -2149,7 +2165,7 @@ Return only the replacement visual block.`,
           title: clampText(chapter.title, 160) || `Chapter ${chapterNumber}`,
           path,
           voice,
-          characters: speechText(chapter.content).length,
+          characters: speechText(narrationContent).length,
           bytes: wav.byteLength,
           durationSeconds: Math.round(parsed.data.length / parsed.bytesPerSecond),
           updatedAt,

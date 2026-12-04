@@ -234,9 +234,9 @@ const Bookmaker = () => {
 
   const [initialDraft] = useState<IdeaDraft>(readDraft);
   const [step, setStep] = useState(0);
+  const [creationMode, setCreationMode] = useState<"ebook" | "audiobook">("ebook");
   const [book, setBook] = useState<BookmakerBook | null>(null);
   const [pdfImportBusy, setPdfImportBusy] = useState(false);
-  const [pdfImportLanguage, setPdfImportLanguage] = useState<"English" | "Arabic">("English");
   const [loadingBook, setLoadingBook] = useState(Boolean(queryBookId));
   const [entitlement, setEntitlement] = useState<BookmakerEntitlement>(DEFAULT_ENTITLEMENT);
   const [refreshingCredits, setRefreshingCredits] = useState(false);
@@ -1220,7 +1220,7 @@ const Bookmaker = () => {
 
     setPdfImportBusy(true);
     try {
-      const imported = await extractPdfForNarration(file, pdfImportLanguage);
+      const imported = await extractPdfForNarration(file, "English");
       const saved = await createImportedBook(user.id, imported);
       applyLoadedBook(saved);
       loadedBookIdRef.current = saved.id;
@@ -1736,6 +1736,7 @@ const Bookmaker = () => {
     setWriting(false);
     setWritingChapter(null);
     setStep(0);
+    setCreationMode("ebook");
     setSearchParams({}, { replace: true });
   };
 
@@ -1990,12 +1991,18 @@ const Bookmaker = () => {
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Bookmaker studio</p>
             <h1 className="mt-1 break-words text-xl font-bold leading-tight sm:text-2xl md:text-3xl">
-              {book ? book.title || "Untitled book" : "Create your ebook"}
+              {book
+                ? book.title || "Untitled book"
+                : creationMode === "audiobook"
+                  ? "Create your audiobook"
+                  : "Create your ebook"}
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {book
                 ? `${lengthLabel(book.length)} · ${audienceLabel(book)} · ${purposeLabel(book)}`
-                : "Start with an idea. Your title and outline come first."}
+                : creationMode === "audiobook"
+                  ? "Import an existing PDF ebook and turn it into narration."
+                  : "Start with an idea. Your title and outline come first."}
             </p>
           </div>
           {book ? (
@@ -2010,77 +2017,118 @@ const Bookmaker = () => {
           ) : null}
         </div>
 
-        <nav
-          aria-label="Bookmaker steps"
-          className="mb-5 -mx-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mb-6"
-        >
-          <ol className="flex min-w-max items-stretch gap-1.5 px-1">
-            {STEPS.map((item, index) => {
-              const active = index === step;
-              const complete = index < step;
-              const visitable = canVisit(index);
-              return (
-                <li key={item.title} className="flex-1">
-                  <button
-                    type="button"
-                    disabled={!visitable}
-                    onClick={() => setStep(index)}
-                    className={cn(
-                      "flex h-full w-full min-w-[112px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors sm:min-w-[132px] sm:px-3",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                        : complete
-                          ? "border-primary/30 bg-primary/5 text-foreground"
-                          : "border-border bg-card text-muted-foreground",
-                      !visitable && "cursor-not-allowed opacity-60",
-                    )}
-                  >
-                    <span
+        {!book && step === 0 ? (
+          <div
+            role="group"
+            aria-label="Choose what to create"
+            className="mx-auto mb-5 grid max-w-3xl grid-cols-2 gap-3 sm:mb-6"
+          >
+            <button
+              type="button"
+              aria-pressed={creationMode === "ebook"}
+              onClick={() => setCreationMode("ebook")}
+              className={cn(
+                "rounded-xl border p-3 text-left transition-colors sm:p-4",
+                creationMode === "ebook"
+                  ? "border-primary bg-primary/5 ring-1 ring-primary"
+                  : "border-border bg-card hover:border-primary/40",
+              )}
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <BookOpen className="h-4 w-4 text-primary" /> Ebook
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                Create and design a new book with AI.
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={creationMode === "audiobook"}
+              onClick={() => setCreationMode("audiobook")}
+              className={cn(
+                "rounded-xl border p-3 text-left transition-colors sm:p-4",
+                creationMode === "audiobook"
+                  ? "border-primary bg-primary/5 ring-1 ring-primary"
+                  : "border-border bg-card hover:border-primary/40",
+              )}
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <Headphones className="h-4 w-4 text-primary" /> Audiobook
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                Narrate an existing PDF ebook with AI.
+              </span>
+            </button>
+          </div>
+        ) : null}
+
+        {book || creationMode === "ebook" ? (
+          <nav
+            aria-label="Bookmaker steps"
+            className="mb-5 -mx-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mb-6"
+          >
+            <ol className="flex min-w-max items-stretch gap-1.5 px-1">
+              {STEPS.map((item, index) => {
+                const active = index === step;
+                const complete = index < step;
+                const visitable = canVisit(index);
+                return (
+                  <li key={item.title} className="flex-1">
+                    <button
+                      type="button"
+                      disabled={!visitable}
+                      onClick={() => setStep(index)}
                       className={cn(
-                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                        active ? "bg-primary-foreground text-primary" : "bg-muted text-muted-foreground",
+                        "flex h-full w-full min-w-[112px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors sm:min-w-[132px] sm:px-3",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                          : complete
+                            ? "border-primary/30 bg-primary/5 text-foreground"
+                            : "border-border bg-card text-muted-foreground",
+                        !visitable && "cursor-not-allowed opacity-60",
                       )}
                     >
-                      {complete ? <Check className="h-3.5 w-3.5" /> : index + 1}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold">{item.title}</span>
-                      <span className={cn("block truncate text-[10px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>
-                        {item.caption}
+                      <span
+                        className={cn(
+                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
+                          active ? "bg-primary-foreground text-primary" : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {complete ? <Check className="h-3.5 w-3.5" /> : index + 1}
                       </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold">{item.title}</span>
+                        <span className={cn("block truncate text-[10px]", active ? "text-primary-foreground/75" : "text-muted-foreground")}>
+                          {item.caption}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        ) : null}
 
-        {!book && step === 0 ? (
-          <Card className="mb-5 border-primary/20 bg-primary/5">
+        {!book && step === 0 && creationMode === "audiobook" ? (
+          <Card className="mx-auto mb-5 max-w-3xl border-primary/20 bg-primary/5">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Headphones className="h-4 w-4 text-primary" /> Already have an ebook?
+                <Headphones className="h-4 w-4 text-primary" /> Import an ebook for narration
               </CardTitle>
               <CardDescription>
-                Import a text-based PDF and narrate it with an AI voice. Scanned PDFs need OCR first.
+                Upload a text-based PDF and turn it into an audiobook. Scanned PDFs need OCR first.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="w-full space-y-1.5 sm:max-w-xs">
                 <Label htmlFor="pdf-import-language">Book language</Label>
-                <Select
-                  value={pdfImportLanguage}
-                  onValueChange={(value) => {
-                    if (value === "English" || value === "Arabic") setPdfImportLanguage(value);
-                  }}
-                >
+                <Select value="English">
                   <SelectTrigger id="pdf-import-language">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="English">English</SelectItem>
-                    <SelectItem value="Arabic">Arabic</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -2107,7 +2155,7 @@ const Bookmaker = () => {
           </Card>
         ) : null}
 
-        {step === 0 ? (
+        {!book && step === 0 && creationMode === "ebook" ? (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-3xl">
             <Card>
               <CardHeader>

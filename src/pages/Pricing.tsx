@@ -246,9 +246,8 @@ const Pricing = () => {
                         <span className="text-sm font-medium">1-Month Plan</span>
                         <div className="text-right">
                           <span className="text-2xl font-bold text-foreground">{format(planPrice("monthly"))}</span>
-                          <span className="text-sm text-muted-foreground"> / month</span>
                           {feeNote}
-                          <div className="text-xs text-primary font-medium">4 ebooks / month</div>
+                          <div className="text-xs text-primary font-medium">4 ebooks included</div>
                         </div>
                       </div>
                       <Link to={subscribeHref("premium-monthly")}>
@@ -266,9 +265,8 @@ const Pricing = () => {
                         <span className="text-sm font-medium">3-Month Plan</span>
                         <div className="text-right">
                           <span className="text-2xl font-bold text-foreground">{format(planPrice("quarterly"))}</span>
-                          <span className="text-sm text-muted-foreground"> / 3 months</span>
                           {feeNote}
-                          <div className="text-xs text-primary font-medium">8 ebooks / quarter</div>
+                          <div className="text-xs text-primary font-medium">8 ebooks included</div>
                         </div>
                       </div>
                       <Link to={subscribeHref("premium-quarterly")}>
@@ -286,9 +284,8 @@ const Pricing = () => {
                         <span className="text-sm font-medium">6-Month Plan</span>
                         <div className="text-right">
                           <span className="text-2xl font-bold text-foreground">{format(planPrice("biennial"))}</span>
-                          <span className="text-sm text-muted-foreground"> / 6 months</span>
                           {feeNote}
-                          <div className="text-xs text-primary font-medium">16 ebooks / 6 months</div>
+                          <div className="text-xs text-primary font-medium">16 ebooks included</div>
                         </div>
                       </div>
                       <Link to={subscribeHref("premium-biennial")}>
@@ -306,9 +303,8 @@ const Pricing = () => {
                         <span className="text-sm font-medium">12-Month Plan</span>
                         <div className="text-right">
                           <span className="text-2xl font-bold text-foreground">{format(planPrice("annual"))}</span>
-                          <span className="text-sm text-muted-foreground"> / 12 months</span>
                           {feeNote}
-                          <div className="text-xs text-primary font-medium">32 ebooks / year</div>
+                          <div className="text-xs text-primary font-medium">32 ebooks included</div>
                         </div>
                       </div>
                       <Link to={subscribeHref("premium-annual")}>
@@ -326,7 +322,6 @@ const Pricing = () => {
                         <span className="text-sm font-medium">B2B Subscription</span>
                         <div className="text-right">
                           <span className="text-2xl font-bold text-foreground">{format(planPrice("b2b_quarterly"))}</span>
-                          <span className="text-sm text-muted-foreground"> / 12 months</span>
                           {feeNote}
                           <div className="text-xs text-primary font-medium">Unlimited ebooks for your team</div>
                         </div>

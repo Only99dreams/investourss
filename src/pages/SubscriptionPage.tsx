@@ -128,12 +128,11 @@ const SubscriptionPage = () => {
       name: '1-Month Plan',
       description: 'Perfect for getting started',
       price: 38250,
-      period: 'month',
       savings: null,
       icon: Crown,
       featured: false,
       features: [
-        '4 ebooks per month on Bookmaker',
+        '4 ebooks on Bookmaker',
         'Unlimited AI Business Plan Generator usage',
         'Unlimited AI Financial Tutor access',
         'Unlimited Scam Detector access',
@@ -149,13 +148,12 @@ const SubscriptionPage = () => {
       name: '3-Month Plan',
       description: 'Great for building momentum',
       price: 102000,
-      period: '3 months',
       savings: 'Save ₦12,750',
       icon: Star,
       featured: false,
       features: [
         'All 1-Month Plan features',
-        '8 ebooks per quarter on Bookmaker',
+        '8 ebooks on Bookmaker',
         '11% savings compared to monthly payments',
         'Extended support period',
         'Priority feature access',
@@ -167,13 +165,12 @@ const SubscriptionPage = () => {
       name: '6-Month Plan',
       description: 'Best value for committed learners and entrepreneurs',
       price: 191250,
-      period: '6 months',
       savings: 'Save ₦38,250',
       icon: Star,
       featured: true,
       features: [
         'All 1-Month Plan features',
-        '16 ebooks every 6 months on Bookmaker',
+        '16 ebooks on Bookmaker',
         '17% savings compared to monthly payments',
         'Extended support period',
         'Priority feature access',
@@ -185,13 +182,12 @@ const SubscriptionPage = () => {
       name: '12-Month Plan',
       description: 'Maximum value for serious builders',
       price: 382500,
-      period: '12 months',
       savings: 'Save ₦76,500',
       icon: Shield,
       featured: false,
       features: [
         'All 6-Month Plan features',
-        '32 ebooks per year on Bookmaker',
+        '32 ebooks on Bookmaker',
         'VIP support',
         'Early access to new AI tools and features',
         'Priority participation in selected Investours programs',
@@ -203,7 +199,6 @@ const SubscriptionPage = () => {
       name: 'B2B Plan',
       description: 'For big promoters, organizations, institutions, and teams',
       price: 1440000,
-      period: '12 months',
       savings: null,
       icon: Shield,
       featured: false,
@@ -322,7 +317,6 @@ const SubscriptionPage = () => {
                     <div className="mt-4 space-y-1">
                       <div>
                         <span className="text-3xl sm:text-4xl font-bold">{format(basePrice)}</span>
-                        <span className="text-muted-foreground text-sm"> / {plan.period}</span>
                       </div>
                       {currency === 'NGN' && (
                         <div className="text-xs text-muted-foreground">
