@@ -253,7 +253,7 @@ export interface BookmakerBook {
 export interface BookmakerEntitlement {
   authenticated: boolean;
   subscription_active: boolean;
-  /** Active subscription: every generation operation is included, no credits. */
+  /** Active subscription: eligible generation actions are included, no credits. */
   operations_included?: boolean;
   subscription_type?: string | null;
   subscription_credits_remaining: number;
@@ -270,7 +270,7 @@ export interface BookmakerEntitlement {
   download_limit?: number;
   /** Credits charged per download once the free allowance is used. */
   download_cost?: number;
-  /** Members without a subscription pay for narration from credit packs only. */
+  /** Audiobook narration is paid only from credit packs for every member. */
   audiobook_pack_only?: boolean;
   costs: Record<string, number>;
 }

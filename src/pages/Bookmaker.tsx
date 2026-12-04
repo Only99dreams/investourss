@@ -79,6 +79,7 @@ import {
 } from "@/lib/bookmaker";
 import {
   consumeBookDownload,
+  createImportedBook,
   deleteBookmakerBook,
   fetchBookmakerBook,
   getBookmakerEntitlement,
@@ -90,6 +91,7 @@ import {
   saveBookmakerBook,
   uploadBookCover,
 } from "@/lib/bookmakerApi";
+import { extractPdfForNarration } from "@/lib/bookmakerPdf";
 import { downloadBookPDF, openBookPrintPreview } from "@/lib/bookExport";
 import { cn } from "@/lib/utils";
 
@@ -233,6 +235,8 @@ const Bookmaker = () => {
   const [initialDraft] = useState<IdeaDraft>(readDraft);
   const [step, setStep] = useState(0);
   const [book, setBook] = useState<BookmakerBook | null>(null);
+  const [pdfImportBusy, setPdfImportBusy] = useState(false);
+  const [pdfImportLanguage, setPdfImportLanguage] = useState<"English" | "Arabic">("English");
   const [loadingBook, setLoadingBook] = useState(Boolean(queryBookId));
   const [entitlement, setEntitlement] = useState<BookmakerEntitlement>(DEFAULT_ENTITLEMENT);
   const [refreshingCredits, setRefreshingCredits] = useState(false);
@@ -313,13 +317,14 @@ const Bookmaker = () => {
   const autoResumeAudioRef = useRef(false);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pdfImportInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const backCoverInputRef = useRef<HTMLInputElement | null>(null);
   const loadedBookIdRef = useRef<string | null>(null);
 
   const selectedLength = LENGTHS[length];
-  // An active subscription includes every AI operation, so the studio prices
-  // each action at zero while the plan is live.
+  // An active subscription includes eligible generation actions; audiobook
+  // narration is always charged separately from credit packs.
   const operationsIncluded = Boolean(entitlement.operations_included);
   const startCost = operationsIncluded ? 0 : creditCostForLength(length);
   // The outline/manuscript always belongs to the length saved on the book.
@@ -415,7 +420,7 @@ const Bookmaker = () => {
   const activeAudioVoice = audioVoices.some((voice) => voice.key === audioVoice)
     ? audioVoice
     : defaultAudiobookVoice(book?.language ?? language);
-  const audioCost = operationsIncluded ? 0 : audiobookCostForLength(activeLength);
+  const audioCost = audiobookCostForLength(activeLength);
   const audioChapters = book?.audiobook?.chapters ?? [];
   const hasAudio = audioChapters.length > 0;
 
@@ -1204,6 +1209,38 @@ const Bookmaker = () => {
     setAudioProgress({ done: 0, total: Number(response.totalChapters) || pending.length });
     setGate(null);
     await runAudiobookChapters(book.id, String(response.operationId), pending);
+  };
+
+  const handleImportPdf = async (file: File | null) => {
+    if (!file) return;
+    if (!user) {
+      redirectToLogin();
+      return;
+    }
+
+    setPdfImportBusy(true);
+    try {
+      const imported = await extractPdfForNarration(file, pdfImportLanguage);
+      const saved = await createImportedBook(user.id, imported);
+      applyLoadedBook(saved);
+      loadedBookIdRef.current = saved.id;
+      setStep(4);
+      setSearchParams({ book: saved.id }, { replace: true });
+      await refreshEntitlement();
+      toast({
+        title: "Ebook imported",
+        description: `${imported.wordCount.toLocaleString("en-NG")} words · narration costs ${audiobookCostForLength(imported.length)} credit-pack credits.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not import PDF",
+        description: error instanceof Error ? error.message : "The PDF could not be imported.",
+        variant: "destructive",
+      });
+    } finally {
+      setPdfImportBusy(false);
+      if (pdfImportInputRef.current) pdfImportInputRef.current.value = "";
+    }
   };
 
   const handleStartAudiobook = () => {
@@ -2018,6 +2055,57 @@ const Bookmaker = () => {
             })}
           </ol>
         </nav>
+
+        {!book && step === 0 ? (
+          <Card className="mb-5 border-primary/20 bg-primary/5">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Headphones className="h-4 w-4 text-primary" /> Already have an ebook?
+              </CardTitle>
+              <CardDescription>
+                Import a text-based PDF and narrate it with an AI voice. Scanned PDFs need OCR first.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="w-full space-y-1.5 sm:max-w-xs">
+                <Label htmlFor="pdf-import-language">Book language</Label>
+                <Select
+                  value={pdfImportLanguage}
+                  onValueChange={(value) => {
+                    if (value === "English" || value === "Arabic") setPdfImportLanguage(value);
+                  }}
+                >
+                  <SelectTrigger id="pdf-import-language">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="English">English</SelectItem>
+                    <SelectItem value="Arabic">Arabic</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                type="button"
+                onClick={() => pdfImportInputRef.current?.click()}
+                disabled={pdfImportBusy}
+                className="w-full gap-2 sm:w-auto"
+              >
+                {pdfImportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {pdfImportBusy ? "Importing PDF…" : "Import PDF"}
+              </Button>
+              <input
+                ref={pdfImportInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(event) => void handleImportPdf(event.currentTarget.files?.[0] ?? null)}
+              />
+              <p className="text-xs leading-relaxed text-muted-foreground sm:max-w-sm">
+                Up to 25 MB and 24,000 words. Narration uses credit-pack credits only (4, 8 or 12 by book length); subscriptions do not cover it.
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {step === 0 ? (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-3xl">
@@ -3414,19 +3502,13 @@ const Bookmaker = () => {
                         {book.audiobook?.status === "generating"
                           ? "Narration in progress"
                           : hasAudio
-                            ? operationsIncluded
-                              ? "Narrate again"
-                              : `Narrate again · ${audioCost} credit${audioCost === 1 ? "" : "s"}`
-                            : operationsIncluded
-                              ? "Create audiobook"
-                              : `Create audiobook · ${audioCost} credits`}
+                            ? `Narrate again · ${audioCost} credit${audioCost === 1 ? "" : "s"}`
+                            : `Create audiobook · ${audioCost} credits`}
                       </Button>
                       <p className="text-xs text-muted-foreground">
-                        {operationsIncluded
-                          ? "Narration is included in your subscription — no credits are used."
-                          : "Platform credits only: the whole book costs short 4 credits · medium 8 credits · long 12 credits. Subscribe to include narration, or buy a credit pack."}
+                        Audiobook narration is paid only with platform credits from a credit pack. Subscription credits and plans cannot be used. Cost: short 4 · medium 8 · long 12 credits.
                       </p>
-                      {!operationsIncluded && book.audiobook?.status !== "generating" && entitlement.pack_credits_remaining < audioCost ? (
+                      {book.audiobook?.status !== "generating" && entitlement.pack_credits_remaining < audioCost ? (
                         <p className="text-xs text-amber-700">
                           You have {entitlement.pack_credits_remaining} platform credit
                           {entitlement.pack_credits_remaining === 1 ? "" : "s"}.{" "}

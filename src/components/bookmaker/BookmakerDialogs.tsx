@@ -24,7 +24,7 @@ interface CreditGateDialogProps {
   onConfirm: () => void;
   /** Opens the in-page purchase dialog when the balance is short. */
   onPurchase?: (kind: "packs" | "subscribe") => void;
-  /** Without a subscription, narration can only be paid from credit packs. */
+  /** Narration can only be paid from credit packs, including for subscribers. */
   packOnly?: boolean;
   children?: ReactNode;
   note?: ReactNode;

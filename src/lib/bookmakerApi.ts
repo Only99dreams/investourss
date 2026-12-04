@@ -7,6 +7,7 @@ import {
   DEFAULT_ENTITLEMENT,
   makeIdempotencyKey,
 } from "./bookmaker";
+import type { ImportedPdfBook } from "./bookmakerPdf";
 
 const COVER_BUCKET = "bookmaker-covers";
 const AUDIO_BUCKET = "bookmaker-audio";
@@ -273,6 +274,7 @@ export async function getBookmakerEntitlement(): Promise<BookmakerEntitlement> {
   return {
     ...DEFAULT_ENTITLEMENT,
     ...((data ?? {}) as Partial<BookmakerEntitlement>),
+    audiobook_pack_only: true,
     costs: { ...DEFAULT_ENTITLEMENT.costs, ...(((data ?? {}) as Partial<BookmakerEntitlement>).costs ?? {}) },
   };
 }
@@ -343,6 +345,48 @@ export async function listBookmakerBooks(): Promise<BookmakerBook[]> {
     .order("updated_at", { ascending: false });
   if (error) throw error;
   return (data ?? []) as unknown as BookmakerBook[];
+}
+
+export async function createImportedBook(
+  userId: string,
+  imported: ImportedPdfBook,
+): Promise<BookmakerBook> {
+  const { data, error } = await supabase
+    .from("bookmaker_books")
+    .insert({
+      user_id: userId,
+      title: imported.title,
+      idea: `Imported PDF for audiobook narration: ${imported.title}`,
+      language: imported.language,
+      length: imported.length,
+      status: "manuscript_ready",
+      outline: {
+        abstract: "Imported from a PDF for audiobook narration.",
+        author: imported.author,
+        chapters: imported.chapters.map((chapter) => ({
+          number: chapter.number,
+          title: chapter.title,
+          summary: "",
+          sections: [],
+          visuals: [],
+        })),
+      },
+      chapters: imported.chapters,
+      cover: { kind: "none" },
+      theme: {},
+      design: {},
+      metadata: {
+        source: "pdf_import",
+        original_filename: imported.originalFilename,
+        word_count: imported.wordCount,
+        page_count: imported.pageCount,
+      },
+    })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return data as unknown as BookmakerBook;
 }
 
 export async function saveBookmakerBook(
