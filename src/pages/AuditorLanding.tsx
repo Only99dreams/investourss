@@ -12,6 +12,7 @@ import Header from "@/components/Header";
 import { Footer } from "@/components/ui/Footer";
 import CommunitySection from "@/components/home/CommunitySection";
 import { useCurrency } from "@/contexts/CurrencyContext";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { CREDIT_PACK_USD_PRICES, PLAN_PRICING, formatMoney } from "@/lib/pricing";
 
 const fadeUp = {
@@ -24,6 +25,7 @@ const fadeUp = {
 const AuditorLanding = () => {
   const { user } = useAuth();
   const { currency } = useCurrency();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const { pathname } = useLocation();
   const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
   const monthlyPrice = currency === "USD" ? PLAN_PRICING.monthly.usd : PLAN_PRICING.monthly.ngn;
@@ -249,13 +251,19 @@ const AuditorLanding = () => {
                 </p>
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
                   Partner with Investours to bring AI financial health tools to your clients,
-                  members or community. Earn 30% first-time commission and 10% recurring
-                  commission from active subscriptions — or 30% recurring while you hold an
+                  members or community. Earn {Math.round(rates.directCommission * 100)}% first-time commission and{" "}
+                  {Math.round(rates.recurringCommission * 100)}% recurring commission from active subscriptions — or{" "}
+                  {Math.round(rates.b2bRecurringCommission * 100)}% recurring while you hold an
                   active B2B subscription — plus quarterly rewards as your portfolio grows.
                 </p>
+                {ratesError ? (
+                  <p role="status" className="mt-2 text-sm text-destructive">
+                    Current commission rates could not be verified; displayed rates may be outdated.
+                  </p>
+                ) : null}
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5"><TrendingUp className="w-3.5 h-3.5 text-primary" /> 30% first-time commission</span>
-                  <span className="flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5 text-primary" /> 10% recurring (30% for B2B)</span>
+                  <span className="flex items-center gap-1.5"><TrendingUp className="w-3.5 h-3.5 text-primary" /> {Math.round(rates.directCommission * 100)}% first-time commission</span>
+                  <span className="flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5 text-primary" /> {Math.round(rates.recurringCommission * 100)}% recurring ({Math.round(rates.b2bRecurringCommission * 100)}% for B2B)</span>
                   <span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-primary" /> Quarterly rewards</span>
                 </div>
               </div>

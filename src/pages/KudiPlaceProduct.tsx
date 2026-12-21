@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/contexts/CurrencyContext";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { useToast } from "@/hooks/use-toast";
 import { readReferralCode } from "@/lib/referral";
 import { verifyPaymentWithGateway, type PaymentGateway } from "@/lib/flutterwave";
@@ -56,6 +57,7 @@ const KudiPlaceProduct = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isAdmin } = useAuth();
   const { currency } = useCurrency();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const type = currency === "USD" ? "USD" : "NGN";
 
@@ -123,7 +125,7 @@ const KudiPlaceProduct = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header brandLabel="KudiPlace" />
         <div className="flex justify-center pb-20 pt-32">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
@@ -134,7 +136,7 @@ const KudiPlaceProduct = () => {
   if (!product) {
     return (
       <div className="min-h-screen bg-background">
-        <Header />
+        <Header brandLabel="KudiPlace" />
         <div className="container mx-auto px-4 pb-20 pt-32 text-center">
           <h1 className="text-2xl font-bold">Product not found</h1>
           <p className="mt-2 text-muted-foreground">This product is unavailable or was removed.</p>
@@ -149,9 +151,19 @@ const KudiPlaceProduct = () => {
 
   const base = kudiPrice(product, type);
   const sale = reseller ? resellerPrice(reseller, type) : base;
+  const saleType =
+    order?.sale_type === "direct"
+      ? "direct"
+      : order?.sale_type === "franchisee"
+        ? "franchisee"
+        : "affiliate";
   const defaultBreakdown = reseller
-    ? resellerBreakdown(base, sale, type)
-    : productBreakdown(base, type, "affiliate");
+    ? resellerBreakdown(base, sale, type, rates.marketplaceCommission)
+    : productBreakdown(base, type, saleType, rates, product.franchise_commission_rate);
+  const promoterRate =
+    order?.sale_type === "franchisee"
+      ? product.franchise_commission_rate ?? rates.franchiseDefaultMargin
+      : rates.affiliateCommission;
   const finalPrice = order ? Number(order.final_price) : defaultBreakdown.final;
   const ownProduct = user?.id === product.owner_id;
   const isResellerSale = Boolean(reseller);
@@ -226,7 +238,7 @@ const KudiPlaceProduct = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header brandLabel="KudiPlace" />
       <main className="container mx-auto px-4 pb-16 pt-24">
         <Link to="/kudiplace" className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to Marketplace
@@ -262,7 +274,7 @@ const KudiPlaceProduct = () => {
               </div>
               <div className="pt-1">
                 <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Share and earn 20%
+                  Share and earn {Math.round(rates.affiliateCommission * 100)}%
                 </p>
                 <ShareButtons url={shareUrl} text={shareText} compact />
               </div>
@@ -284,6 +296,11 @@ const KudiPlaceProduct = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
+                {ratesError ? (
+                  <p role="status" className="text-sm text-destructive">
+                    Current commission rates could not be verified; displayed estimates may be outdated.
+                  </p>
+                ) : null}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     {reseller ? "Publisher price" : "Publisher price"}
@@ -298,18 +315,25 @@ const KudiPlaceProduct = () => {
                 ) : null}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    Platform commission (20%{order?.sale_type === "direct" ? ", plus promoter share = 40%" : ""})
+                    Platform commission ({Math.round(rates.marketplaceCommission * 100)}%
+                    {order?.sale_type === "direct"
+                      ? `; no-referral total ${Math.round(Math.min(rates.marketplaceCommission * 2, 1) * 100)}%`
+                      : ""})
                   </span>
                   <span>{formatKudiMoney(defaultBreakdown.platform, type)}</span>
                 </div>
                 {!reseller ? (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Promoter commission (20%)</span>
+                    <span className="text-muted-foreground">
+                      Promoter commission ({Math.round(promoterRate * 100)}%)
+                    </span>
                     <span>{formatKudiMoney(defaultBreakdown.promoter, type)}</span>
                   </div>
                 ) : (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Markup replaces the 20% affiliate commission</span>
+                    <span className="text-muted-foreground">
+                      Markup replaces the {Math.round(rates.affiliateCommission * 100)}% affiliate commission
+                    </span>
                     <span>Included</span>
                   </div>
                 )}
@@ -324,7 +348,9 @@ const KudiPlaceProduct = () => {
                   <span className="text-primary">{formatKudiMoney(finalPrice, type)}</span>
                 </div>
                 <p className="pt-1 text-xs text-muted-foreground">
-                  No referral: Investours keeps 40%. A franchisee promoter earns 30% instead of 20%.
+                  No referral: Investours keeps{" "}
+                  {Math.round(Math.min(rates.marketplaceCommission * 2, 1) * 100)}%. Franchisee shares use
+                  their product-specific margin.
                 </p>
               </CardContent>
             </Card>

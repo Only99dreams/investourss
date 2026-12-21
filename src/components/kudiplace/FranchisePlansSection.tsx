@@ -17,11 +17,10 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useToast } from "@/hooks/use-toast";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { verifyPaymentWithGateway, type PaymentGateway } from "@/lib/flutterwave";
 import {
   FRANCHISE_PLANS,
-  FRANCHISE_DIRECT_REFERRAL_RATE,
-  FRANCHISE_SUB_AFFILIATE_RATE,
   formatKudiMoney,
   franchiseAdAllowance,
   franchisePrice,
@@ -46,6 +45,7 @@ export function FranchisePlansSection() {
   const { user, profile, refreshProfile } = useAuth();
   const { currency } = useCurrency();
   const { toast } = useToast();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const type = currency === "USD" ? "USD" : "NGN";
@@ -53,15 +53,29 @@ export function FranchisePlansSection() {
 
   const [selected, setSelected] = useState<FranchisePlan | null>(null);
   const [promoInput, setPromoInput] = useState("");
-  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number; id: string } | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discount: number;
+    id: string;
+    fixedPriceNgn: number | null;
+  } | null>(null);
   const [promoBusy, setPromoBusy] = useState(false);
   const [orderBusy, setOrderBusy] = useState(false);
   const [order, setOrder] = useState<FranchiseOrderResult | null>(null);
   const [activating, setActivating] = useState(false);
 
   const price = selected ? franchisePrice(selected, type) : 0;
-  const discount = appliedPromo && selected ? Math.round(price * appliedPromo.discount * 100) / 100 / 100 : 0;
-  const base = Math.max((order ? Number(order.amount) : price) - (order ? Number(order.discount_amount) : discount), 0);
+  const discount =
+    appliedPromo && selected
+      ? appliedPromo.fixedPriceNgn !== null && type === "NGN"
+        ? Math.max(price - appliedPromo.fixedPriceNgn, 0)
+        : Math.round(price * appliedPromo.discount) / 100
+      : 0;
+  const base = order
+    ? Math.max(Number(order.amount) - Number(order.discount_amount), 0)
+    : appliedPromo && appliedPromo.fixedPriceNgn !== null && type === "NGN"
+      ? Math.min(price, appliedPromo.fixedPriceNgn)
+      : Math.max(price - discount, 0);
   const vat = type === "NGN" ? Math.round(base * 0.075 * 100) / 100 : 0;
   const payable = order ? Number(order.payable_amount) : Math.round((base + vat) * 100) / 100;
 
@@ -86,10 +100,15 @@ export function FranchisePlansSection() {
           code: promoInput.trim().toUpperCase(),
           discount: Number(result.discount_percentage ?? 0),
           id: String(result.promo_code_id ?? ""),
+          fixedPriceNgn:
+            result.fixed_price_ngn != null ? Number(result.fixed_price_ngn) : null,
         });
         toast({
           title: "Promo code applied",
-          description: `${result.discount_percentage}% off ${selected.name}.`,
+          description:
+            type === "NGN" && result.fixed_price_ngn != null
+              ? `Promo price: ${formatKudiMoney(Number(result.fixed_price_ngn), "NGN")} before VAT.`
+              : `${result.discount_percentage}% off ${selected.name}.`,
         });
       } else {
         toast({ title: "Invalid promo code", description: result.message, variant: "destructive" });
@@ -170,23 +189,34 @@ export function FranchisePlansSection() {
   };
 
   const promoNote = useMemo(
-    () => (appliedPromo ? `${appliedPromo.code} · ${appliedPromo.discount}% off` : ""),
-    [appliedPromo],
+    () =>
+      appliedPromo
+        ? appliedPromo.fixedPriceNgn !== null && type === "NGN"
+          ? `${appliedPromo.code} · fixed promo price`
+          : `${appliedPromo.code} · ${appliedPromo.discount}% off`
+        : "",
+    [appliedPromo, type],
   );
 
   return (
-    <section id="franchise-pricing" className="space-y-6">
+    <section id="franchise-plans" className="space-y-6">
       <div className="text-center">
         <Badge variant="outline" className="mb-3 gap-1">
-          <Crown className="h-3 w-3 text-primary" /> Franchise Pricing
+          <Crown className="h-3 w-3 text-primary" /> Franchise Plans
         </Badge>
         <h2 className="text-2xl font-bold md:text-3xl">KudiPlace Franchise Plans</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
           No product to create? Choose a franchise plan. Your personal store automatically
-          carries marketplace products that match your plan, and you earn a 30% sales margin on
-          every sale. Plans run for 12 months.
+          carries marketplace products that match your plan. New listings use a default{" "}
+          {Math.round(rates.franchiseDefaultMargin * 100)}% sales margin; active franchisees can set
+          product-specific margins. Plans run for 12 months.
         </p>
       </div>
+      {ratesError ? (
+        <p role="status" className="text-center text-sm text-destructive">
+          Current commission rates could not be verified; displayed estimates may be outdated.
+        </p>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-3">
         {FRANCHISE_PLANS.map((plan) => {
@@ -197,7 +227,7 @@ export function FranchisePlansSection() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2 text-lg">
                   {plan.name}
-                  <Badge variant="secondary">30% sales margin</Badge>
+                  <Badge variant="secondary">{Math.round(rates.franchiseDefaultMargin * 100)}% sales margin</Badge>
                 </CardTitle>
                 <CardDescription>{plan.includes}</CardDescription>
               </CardHeader>
@@ -216,27 +246,38 @@ export function FranchisePlansSection() {
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span>30% sales margin on sales</span>
+                    <span>{Math.round(rates.franchiseDefaultMargin * 100)}% sales margin on sales</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
-                      Direct affiliate commission (10%):{" "}
-                      {formatKudiMoney(planPrice * FRANCHISE_DIRECT_REFERRAL_RATE, type)}
+                      Direct affiliate commission ({Math.round(rates.franchiseAffiliateCommission * 100)}%):{" "}
+                      {formatKudiMoney(planPrice * rates.franchiseAffiliateCommission, type)}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
-                      Sub-affiliate commission (5%):{" "}
-                      {formatKudiMoney(planPrice * FRANCHISE_SUB_AFFILIATE_RATE, type)}
+                      Sub-affiliate commission ({Math.round(rates.franchiseSubAffiliateCommission * 100)}%):{" "}
+                      {formatKudiMoney(planPrice * rates.franchiseSubAffiliateCommission, type)}
                     </span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span>
-                      {formatKudiMoney(allowance, type)} monthly ad allowance for 12 months
-                    </span>
+                  <li>
+                    <div className="rounded-xl border-2 border-amber-400/70 bg-gradient-to-br from-amber-50 to-yellow-100/70 p-4 shadow-md dark:from-amber-950/40 dark:to-yellow-950/20">
+                      <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
+                        <Megaphone className="h-5 w-5 shrink-0" />
+                        <span className="text-xs font-bold uppercase tracking-wider">
+                          Monthly ad allowance
+                        </span>
+                      </div>
+                      <p className="mt-2 text-2xl font-extrabold text-amber-950 dark:text-amber-100">
+                        {formatKudiMoney(allowance, type)}
+                        <span className="ml-1 text-sm font-semibold">/ month</span>
+                      </p>
+                      <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                        For 12 months
+                      </p>
+                    </div>
                   </li>
                   {plan.code === "complete" ? (
                     <li className="flex items-start gap-2">

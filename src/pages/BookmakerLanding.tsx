@@ -160,6 +160,9 @@ const BookmakerLanding = () => {
                   Create My Ebook <ArrowRight className="h-5 w-5" />
                 </Link>
               </Button>
+              <Button asChild size="xl" variant="outline" className="w-full px-5 sm:w-auto sm:px-8">
+                <Link to="/kudiplace">Sell on KudiPlace</Link>
+              </Button>
               {isHomeRoute && challengeVisible && (
                 <Button
                   asChild
@@ -182,15 +185,6 @@ const BookmakerLanding = () => {
                   {partnerLink.startsWith("http") ? <a href={partnerLink} target="_blank" rel="noopener noreferrer">Enterprise Partners Program</a> : <Link to={partnerLink}>Enterprise Partners Program</Link>}
                 </Button>
               )}
-              <Button
-                size="xl"
-                variant="outline"
-                onClick={openPurchase}
-                className="h-auto min-h-14 w-full whitespace-normal px-4 py-3 text-center text-base leading-snug sm:w-auto sm:px-6 sm:text-lg"
-              >
-                Buy AI Credits<span className="hidden lg:inline">&nbsp;&amp; Create Your First Ebook</span>
-                <ArrowRight className="ml-1.5 hidden h-5 w-5 shrink-0 sm:inline-block" />
-              </Button>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:gap-x-5 sm:text-sm lg:justify-start">
               <span className="flex items-center gap-1.5">
@@ -390,7 +384,7 @@ const BookmakerLanding = () => {
                 </Button>
               </div>
               <p className="mt-3 text-xs text-primary-foreground/70">
-                Buy AI Credits &amp; Create Your First Ebook → credits as low as {formatMoney(starterPrice, currency)}
+                AI credits available from {formatMoney(starterPrice, currency)}.
               </p>
             </CardContent>
           </Card>

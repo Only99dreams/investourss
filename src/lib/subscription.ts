@@ -61,7 +61,7 @@ export const planLabel = (plan: string | null | undefined): string => {
   return "Free";
 };
 
-/** True while the member holds a live B2B subscription (the 30% recurring tier). */
+/** True while the member holds a live B2B subscription. */
 export const isActiveB2BSubscriber = (
   profile: (SubscriberLike & { subscription_type?: string | null }) | null | undefined,
 ): boolean => {

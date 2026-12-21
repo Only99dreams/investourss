@@ -1341,6 +1341,8 @@ export type Database = {
           is_active: boolean | null
           plan_type: string | null
           applies_to: string
+          franchise_plan: string
+          franchise_fixed_price: boolean
           credit_pack_id: string | null
           created_by: string | null
           created_at: string | null
@@ -1357,6 +1359,8 @@ export type Database = {
           is_active?: boolean | null
           plan_type?: string | null
           applies_to?: string
+          franchise_plan?: string
+          franchise_fixed_price?: boolean
           credit_pack_id?: string | null
           created_by?: string | null
           created_at?: string | null
@@ -1373,6 +1377,8 @@ export type Database = {
           is_active?: boolean | null
           plan_type?: string | null
           applies_to?: string
+          franchise_plan?: string
+          franchise_fixed_price?: boolean
           credit_pack_id?: string | null
           created_by?: string | null
           created_at?: string | null
@@ -1930,6 +1936,17 @@ export type Database = {
           _role: string
         }
         Returns: boolean
+      }
+      admin_update_user_account: {
+        Args: {
+          p_user_id: string
+          p_assigned_role: string
+          p_user_type: string
+          p_subscription_type: string | null
+          p_has_active_subscription: boolean
+          p_subscription_expires_at: string | null
+        }
+        Returns: undefined
       }
       generate_referral_code: {
         Args: Record<string, never>

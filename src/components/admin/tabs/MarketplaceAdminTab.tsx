@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import {
   formatKudiMoney,
   productTypeLabel,
@@ -24,6 +25,7 @@ type UserMap = Map<string, { full_name: string | null; email: string | null }>;
 
 export default function MarketplaceAdminTab() {
   const { toast } = useToast();
+  const { rates } = usePublicCommissionRates();
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [products, setProducts] = useState<KudiProduct[]>([]);
@@ -178,7 +180,9 @@ export default function MarketplaceAdminTab() {
           <CardContent className="p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Promoter commissions</p>
             <p className="mt-1 text-2xl font-bold">{stats.promoterCommissions.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground">Affiliate 20% + Franchisee 30%</p>
+            <p className="text-xs text-muted-foreground">
+              Affiliate {Math.round(rates.affiliateCommission * 100)}% + Franchisee margin varies by product
+            </p>
           </CardContent>
         </Card>
       </div>

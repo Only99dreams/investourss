@@ -31,6 +31,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useToast } from "@/hooks/use-toast";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import { ShareButtons } from "@/components/kudiplace/ShareButtons";
 import {
@@ -66,6 +67,7 @@ export function MyStoreSection() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile, isAdmin } = useAuth();
   const { currency } = useCurrency();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const type = currency === "USD" ? "USD" : "NGN";
 
@@ -457,7 +459,9 @@ export function MyStoreSection() {
               <Crown className="h-5 w-5 text-primary" /> Franchise Store —{" "}
               {franchise?.plan_name ?? "Admin access"}
               <Badge variant="secondary">
-                {franchise ? "30% commission" : "Full catalogue access"}
+                {franchise
+                  ? `${Math.round(rates.franchiseDefaultMargin * 100)}% default margin`
+                  : "Full catalogue access"}
               </Badge>
             </CardTitle>
             <CardDescription>
@@ -601,7 +605,9 @@ export function MyStoreSection() {
             <DialogTitle>Publish a Product</DialogTitle>
             <DialogDescription>
               It appears in My Store and the general Marketplace. Buyers see your price
-              plus 20% platform, 20% promoter and VAT.
+              plus {Math.round(rates.marketplaceCommission * 100)}% platform,{" "}
+              {Math.round(rates.affiliateCommission * 100)}% promoter and VAT.
+              {ratesError ? " Current rates could not be verified; the estimate may be outdated." : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -732,7 +738,8 @@ export function MyStoreSection() {
             <DialogTitle>Edit franchise listing</DialogTitle>
             <DialogDescription>
               Active franchisees and administrators can adjust their own product prices and set a
-              product commission. Expired franchises use the standard 20% affiliate commission.
+              product commission. Expired franchises use the standard{" "}
+              {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

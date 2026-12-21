@@ -10,11 +10,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import { useAuth } from "@/hooks/useAuth";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { listMarketplaceProducts } from "@/lib/kudiplaceApi";
 import type { KudiProduct, ProductType } from "@/lib/kudiplace";
 
 const KudiPlace = () => {
   const { user } = useAuth();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const [products, setProducts] = useState<KudiProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -40,7 +42,7 @@ const KudiPlace = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header brandLabel="KudiPlace" />
       <main className="pt-20">
         <section className="border-b bg-gradient-to-br from-primary/10 via-background to-accent/10 py-14">
           <div className="container mx-auto px-4 text-center">
@@ -51,16 +53,22 @@ const KudiPlace = () => {
               Digital Products Marketplace &amp; Franchising
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
-              Buy ebooks and audiobooks from creators. Share any product and earn 20%
-              affiliate commission. Or take a franchise plan and earn 30% on every sale.
+              Buy ebooks and audiobooks from creators. Share any product and earn{" "}
+              {Math.round(rates.affiliateCommission * 100)}% affiliate commission. Franchise
+              listings use a default {Math.round(rates.franchiseDefaultMargin * 100)}% margin.
             </p>
+            {ratesError ? (
+              <p role="status" className="mx-auto mt-2 max-w-2xl text-sm text-destructive">
+                Current commission rates could not be verified; displayed estimates may be outdated.
+              </p>
+            ) : null}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="lg">
                 <a href="#products">Browse Marketplace</a>
               </Button>
               <Button asChild size="lg" variant="outline">
                 <Link to="/kudiplace/franchise">
-                  <Crown className="mr-2 h-4 w-4" /> Franchise Pricing
+                  <Crown className="mr-2 h-4 w-4" /> Franchise Plans
                 </Link>
               </Button>
               {user ? (
@@ -76,7 +84,7 @@ const KudiPlace = () => {
                 <CardContent className="flex items-start gap-3 p-4">
                   <TrendingUp className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-semibold">20% Affiliate</p>
+                    <p className="text-sm font-semibold">{Math.round(rates.affiliateCommission * 100)}% Affiliate</p>
                     <p className="text-xs text-muted-foreground">Share any product link with your referral ID.</p>
                   </div>
                 </CardContent>
@@ -86,7 +94,10 @@ const KudiPlace = () => {
                   <ShieldCheck className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
                     <p className="text-sm font-semibold">Clear Pricing</p>
-                    <p className="text-xs text-muted-foreground">Publisher price + 20% platform + 20% promoter + VAT.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Publisher price + {Math.round(rates.marketplaceCommission * 100)}% platform +{" "}
+                      {Math.round(rates.affiliateCommission * 100)}% promoter + VAT.
+                    </p>
                   </div>
                 </CardContent>
               </Card>
@@ -94,7 +105,7 @@ const KudiPlace = () => {
                 <CardContent className="flex items-start gap-3 p-4">
                   <Crown className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-semibold">Franchise 30%</p>
+                    <p className="text-sm font-semibold">Franchise {Math.round(rates.franchiseDefaultMargin * 100)}%</p>
                     <p className="text-xs text-muted-foreground">Get all matching products in your store plus monthly ad allowance.</p>
                   </div>
                 </CardContent>

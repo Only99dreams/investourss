@@ -6,6 +6,7 @@ import type {
   KudiProduct,
   MarketplaceOrder,
   ProductType,
+  PublicCommissionRates,
   ResellerProduct,
 } from "@/lib/kudiplace";
 import { FRANCHISE_PLANS, franchisePlan } from "@/lib/kudiplace";
@@ -345,6 +346,7 @@ export async function validateFranchisePromo(
   valid: boolean;
   discount_percentage?: number;
   promo_code_id?: string;
+  fixed_price_ngn?: number | null;
   message?: string;
 }> {
   const { data, error } = await db.rpc("validate_franchise_promo_code", {
@@ -357,7 +359,37 @@ export async function validateFranchisePromo(
     valid: boolean;
     discount_percentage?: number;
     promo_code_id?: string;
+    fixed_price_ngn?: number | null;
     message?: string;
+  };
+}
+
+export async function getPublicCommissionRates(): Promise<PublicCommissionRates> {
+  const { data, error } = await db.rpc("get_public_commission_rates");
+  if (error) throw error;
+  if (!data || typeof data !== "object") {
+    throw new Error("The current commission rates could not be loaded.");
+  }
+  const record = data as Record<string, unknown>;
+  const readRate = (key: keyof PublicCommissionRates) => {
+    const value = Number(record[key]);
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error(`The configured ${key} rate is invalid.`);
+    }
+    return value;
+  };
+  return {
+    generalWithdrawalFee: readRate("generalWithdrawalFee"),
+    premiumWithdrawalFee: readRate("premiumWithdrawalFee"),
+    marketplaceCommission: readRate("marketplaceCommission"),
+    affiliateCommission: readRate("affiliateCommission"),
+    franchiseDefaultMargin: readRate("franchiseDefaultMargin"),
+    franchiseAffiliateCommission: readRate("franchiseAffiliateCommission"),
+    franchiseSubAffiliateCommission: readRate("franchiseSubAffiliateCommission"),
+    directCommission: readRate("directCommission"),
+    recurringCommission: readRate("recurringCommission"),
+    b2bRecurringCommission: readRate("b2bRecurringCommission"),
+    indirectBonus: readRate("indirectBonus"),
   };
 }
 

@@ -51,7 +51,7 @@ const KudiPlaceStore = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header brandLabel="KudiPlace" />
       <main className="container mx-auto px-4 pb-16 pt-24">
         <Link to="/kudiplace" className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to Marketplace

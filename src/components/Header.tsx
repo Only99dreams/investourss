@@ -16,12 +16,14 @@ import {
 import investoursLogo from "@/assets/Investours1b.png";
 import { useAuth } from "@/hooks/useAuth";
 import { isActiveSubscriber, planLabel } from "@/lib/subscription";
-import { useCurrency } from "@/contexts/CurrencyContext";
 
-const Header = () => {
+interface HeaderProps {
+  brandLabel?: string;
+}
+
+const Header = ({ brandLabel = "Investours" }: HeaderProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, profile, roles, signOut, isLoading } = useAuth();
-  const { currency, toggleCurrency, isDetecting } = useCurrency();
   const navigate = useNavigate();
 
   const isAdmin = roles?.includes('admin');
@@ -59,12 +61,10 @@ const Header = () => {
           <Link to="/" className="flex items-center gap-2">
             <img 
               src={investoursLogo} 
-              alt="Investours" 
+              alt={`${brandLabel} cowry icon`}
               className="w-10 h-10 md:w-12 md:h-12"
             />
-            <span className="text-xl font-bold text-purple-800">
-              Investours
-            </span>
+            <span className="text-xl font-bold text-purple-800">{brandLabel}</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -110,17 +110,6 @@ const Header = () => {
 
           {/* Auth Section */}
           <div className="hidden md:flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleCurrency}
-              title={`Switch to ${currency === "NGN" ? "USD" : "NGN"}`}
-              aria-label={`Change currency. Currently ${currency}. Switch to ${currency === "NGN" ? "USD" : "NGN"}.`}
-              className="gap-1.5"
-            >
-              <Globe className="w-4 h-4" />
-              {isDetecting ? "…" : currency}
-            </Button>
             {isLoading ? (
               <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
             ) : user ? (
@@ -201,17 +190,6 @@ const Header = () => {
 
           {/* Mobile Controls */}
           <div className="md:hidden flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleCurrency}
-              title={`Switch to ${currency === "NGN" ? "USD" : "NGN"}`}
-              aria-label={`Change currency. Currently ${currency}. Switch to ${currency === "NGN" ? "USD" : "NGN"}.`}
-              className="gap-1 px-2 h-9 text-xs"
-            >
-              <Globe className="w-4 h-4" />
-              {isDetecting ? "…" : currency}
-            </Button>
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2 text-foreground"

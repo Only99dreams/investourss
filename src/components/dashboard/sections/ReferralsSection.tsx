@@ -11,11 +11,13 @@ import {
   MessageCircle, Twitter, Facebook, RefreshCw, AlertCircle,
 } from "lucide-react";
 import { isActiveB2BSubscriber, isActiveSubscriber, planLabel } from "@/lib/subscription";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { buildReferralLink, callReferralRpc, normalizeReferralCode } from "@/lib/referral";
 
 export function ReferralsSection() {
   const { user, profile, refreshProfile } = useAuth();
   const { toast } = useToast();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [stats, setStats] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,7 +36,9 @@ export function ReferralsSection() {
   const referralCode = normalizeReferralCode(profile?.referral_code);
   const referralLink = buildReferralLink(referralCode);
   const isB2BReferrer = isActiveB2BSubscriber(profile);
-  const recurringRate = isB2BReferrer ? "30%" : "10%";
+  const recurringRate = isB2BReferrer
+    ? `${Math.round(rates.b2bRecurringCommission * 100)}%`
+    : `${Math.round(rates.recurringCommission * 100)}%`;
 
   const copyText = useCallback(
     async (text: string, label: string, which: "link" | "code") => {
@@ -224,7 +228,8 @@ export function ReferralsSection() {
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold mb-1">Share Your Referral Link</h3>
                   <p className="text-sm text-muted-foreground mb-3">
-                    Share your referral link or code to earn followers and up to 30% commission automatically.
+                    Share your referral link or code to earn followers and up to{" "}
+                    {Math.round(Math.max(rates.directCommission, rates.b2bRecurringCommission) * 100)}% commission automatically.
                   </p>
 
                   {referralCode ? (
@@ -348,7 +353,7 @@ export function ReferralsSection() {
               </div>
                   <div className="grid grid-cols-3 gap-4 mt-6 text-sm">
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
-                      <p className="font-semibold">30%</p>
+                      <p className="font-semibold">{Math.round(rates.directCommission * 100)}%</p>
                       <p className="text-muted-foreground">First-time</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
@@ -356,7 +361,7 @@ export function ReferralsSection() {
                       <p className="text-muted-foreground">Recurring{isB2BReferrer ? " (B2B)" : ""}</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
-                      <p className="font-semibold">10%</p>
+                      <p className="font-semibold">{Math.round(rates.indirectBonus * 100)}%</p>
                       <p className="text-muted-foreground">Indirect</p>
                     </div>
                   </div>
@@ -375,10 +380,18 @@ export function ReferralsSection() {
                     </div>
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-3 text-center">
-                    Subscriptions pay 30% first-time, {recurringRate} recurring and 10% indirect.
-                    Active B2B subscribers earn 30% recurring. Platform Credit Packs keep 30% first-time
-                    and 20% recurring. Rates apply to the actual price (VAT excluded).
+                    Subscriptions pay {Math.round(rates.directCommission * 100)}% first-time,{" "}
+                    {recurringRate} recurring and {Math.round(rates.indirectBonus * 100)}% indirect.
+                    Active B2B subscribers earn {Math.round(rates.b2bRecurringCommission * 100)}% recurring.
+                    Platform Credit Packs pay {Math.round(rates.directCommission * 100)}% first-time and{" "}
+                    {Math.round(rates.affiliateCommission * 100)}% recurring. Rates apply to the actual
+                    price (VAT excluded).
                   </p>
+                  {ratesError ? (
+                    <p role="status" className="mt-2 text-center text-xs text-destructive">
+                      Current commission rates could not be verified; displayed rates may be outdated.
+                    </p>
+                  ) : null}
             </CardContent>
           </Card>
         </motion.div>

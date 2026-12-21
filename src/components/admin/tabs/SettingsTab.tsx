@@ -7,11 +7,59 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Settings as SettingsIcon } from "lucide-react";
 import { HOMEPAGE_CTA_KEYS } from "@/lib/homepageCta";
+import { invalidatePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 
 interface SystemSetting {
   key: string;
   value: string;
 }
+
+const COMMISSION_SETTING_INFO: Record<string, { label: string; description: string }> = {
+  general_withdrawal_fee: {
+    label: "Withdrawal fee — free accounts",
+    description: "Percentage deducted from withdrawals for free accounts.",
+  },
+  premium_withdrawal_fee: {
+    label: "Withdrawal fee — paid accounts",
+    description: "Percentage deducted from withdrawals for paid accounts.",
+  },
+  kudiplace_marketplace_commission: {
+    label: "General marketplace commission",
+    description: "Platform commission rate on KudiPlace marketplace sales.",
+  },
+  franchise_default_margin: {
+    label: "Franchisee default margin",
+    description: "Default product margin for new franchisee listings.",
+  },
+  franchise_affiliate_commission: {
+    label: "Affiliate franchise commission",
+    description: "Direct referral commission for a franchise purchase.",
+  },
+  franchise_sub_affiliate_commission: {
+    label: "Sub-affiliate franchise commission",
+    description: "Second-level referral commission for a franchise purchase.",
+  },
+  affiliate_direct_commission: {
+    label: "Direct platform commission",
+    description: "First-time direct referral commission.",
+  },
+  affiliate_recurring_commission: {
+    label: "Recurring commission",
+    description: "Recurring commission for standard subscriptions.",
+  },
+  affiliate_b2b_recurring_commission: {
+    label: "B2B recurring commission",
+    description: "Recurring commission for active B2B subscribers.",
+  },
+  affiliate_indirect_commission: {
+    label: "Indirect bonus",
+    description: "Second-level affiliate commission.",
+  },
+  affiliate_non_subscription_commission: {
+    label: "Non-subscription commission",
+    description: "Commission for eligible non-subscription purchases.",
+  },
+};
 
 const SettingsTab = () => {
   const { toast } = useToast();
@@ -27,7 +75,10 @@ const SettingsTab = () => {
         .order("key");
 
       if (error) throw error;
-      setSettings(data || []);
+      setSettings((data || []).map((setting) => ({
+        key: setting.key,
+        value: String(setting.value ?? ""),
+      })));
     } catch (error) {
       console.error("Error fetching settings:", error);
       toast({
@@ -45,6 +96,18 @@ const SettingsTab = () => {
   }, [fetchSettings]);
 
   const updateSetting = async (key: string, value: string) => {
+    if (COMMISSION_SETTING_INFO[key]) {
+      const rate = Number(value);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 1) {
+        toast({
+          title: "Invalid rate",
+          description: "Enter a decimal between 0 and 1 (for example, 0.20 for 20%).",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const { error } = await supabase
@@ -56,6 +119,7 @@ const SettingsTab = () => {
         });
 
       if (error) throw error;
+      invalidatePublicCommissionRates();
 
       toast({
         title: "Success",
@@ -67,7 +131,7 @@ const SettingsTab = () => {
       console.error("Error updating setting:", error);
       toast({
         title: "Error",
-        description: "Failed to update setting",
+        description: error instanceof Error ? error.message : "Failed to update setting",
         variant: "destructive"
       });
     } finally {
@@ -83,13 +147,15 @@ const SettingsTab = () => {
     );
   };
 
-  const commissionSettings = settings.filter(setting =>
-    setting.key.includes('commission') || setting.key.includes('withdrawal_fee')
+  const commissionSettings = settings.filter((setting) =>
+    Boolean(COMMISSION_SETTING_INFO[setting.key]) ||
+    setting.key.includes("commission") ||
+    setting.key.includes("withdrawal_fee")
   );
 
   const homepageCtaKeys = new Set<string>(Object.values(HOMEPAGE_CTA_KEYS));
   const otherSettings = settings.filter(setting =>
-    !setting.key.includes('commission') && !homepageCtaKeys.has(setting.key)
+    !commissionSettings.includes(setting) && !homepageCtaKeys.has(setting.key)
   );
 
   if (loading) {
@@ -109,7 +175,7 @@ const SettingsTab = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <SettingsIcon className="w-5 h-5" />
-            Referral Commission Settings
+            Fees and Commission Rates
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -117,12 +183,11 @@ const SettingsTab = () => {
             <div key={setting.key} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
               <div>
                 <Label className="text-sm font-medium">
-                  {setting.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  {COMMISSION_SETTING_INFO[setting.key]?.label ??
+                    setting.key.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  {setting.key.includes('direct') ? 'Direct referral commissions' :
-                   setting.key.includes('indirect') ? 'Indirect referral commissions' :
-                   'Commission percentage'}
+                  {COMMISSION_SETTING_INFO[setting.key]?.description ?? "Commission percentage."}
                 </p>
               </div>
               <div className="flex items-center gap-2">

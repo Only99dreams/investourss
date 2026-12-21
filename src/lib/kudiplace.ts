@@ -16,6 +16,34 @@ export const FRANCHISE_DIRECT_REFERRAL_RATE = 0.1;
 export const FRANCHISE_SUB_AFFILIATE_RATE = 0.05;
 export const AD_ALLOWANCE_RATE = 0.4;
 
+export interface PublicCommissionRates {
+  generalWithdrawalFee: number;
+  premiumWithdrawalFee: number;
+  marketplaceCommission: number;
+  affiliateCommission: number;
+  franchiseDefaultMargin: number;
+  franchiseAffiliateCommission: number;
+  franchiseSubAffiliateCommission: number;
+  directCommission: number;
+  recurringCommission: number;
+  b2bRecurringCommission: number;
+  indirectBonus: number;
+}
+
+export const DEFAULT_PUBLIC_COMMISSION_RATES: PublicCommissionRates = {
+  generalWithdrawalFee: 0.15,
+  premiumWithdrawalFee: 0.1,
+  marketplaceCommission: PLATFORM_RATE,
+  affiliateCommission: AFFILIATE_RATE,
+  franchiseDefaultMargin: FRANCHISE_COMMISSION_RATE,
+  franchiseAffiliateCommission: FRANCHISE_DIRECT_REFERRAL_RATE,
+  franchiseSubAffiliateCommission: FRANCHISE_SUB_AFFILIATE_RATE,
+  directCommission: 0.3,
+  recurringCommission: 0.1,
+  b2bRecurringCommission: 0.3,
+  indirectBonus: 0.1,
+};
+
 export interface FranchisePlan {
   code: FranchisePlanCode;
   name: string;
@@ -161,20 +189,27 @@ export interface PriceBreakdown {
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
- * Default product page breakdown: publisher's price + 20% platform +
- * 20% promoter (30% for a franchisee) + 7.5% VAT on NGN totals.
+ * Product page breakdown uses the configured platform, promoter, and
+ * franchise rates, plus 7.5% VAT on NGN totals.
  */
 export function productBreakdown(
   basePrice: number,
   currency: KudiCurrency,
   saleType: "direct" | "affiliate" | "franchisee" = "affiliate",
+  rates?: Pick<PublicCommissionRates, "marketplaceCommission" | "affiliateCommission" | "franchiseDefaultMargin">,
+  franchiseRate?: number,
 ): PriceBreakdown {
   const base = Math.max(0, basePrice);
-  const platform = round2(base * PLATFORM_RATE);
+  const marketplaceRate = rates?.marketplaceCommission ?? PLATFORM_RATE;
+  const platform = round2(base * marketplaceRate);
   const promoterRate =
-    saleType === "franchisee" ? FRANCHISE_COMMISSION_RATE : saleType === "affiliate" ? AFFILIATE_RATE : 0;
+    saleType === "franchisee"
+      ? franchiseRate ?? rates?.franchiseDefaultMargin ?? FRANCHISE_COMMISSION_RATE
+      : saleType === "affiliate"
+        ? rates?.affiliateCommission ?? AFFILIATE_RATE
+        : 0;
   const promoter = round2(base * promoterRate);
-  const platformTotal = saleType === "direct" ? round2(base * 0.4) : platform;
+  const platformTotal = saleType === "direct" ? round2(base * Math.min(marketplaceRate * 2, 1)) : platform;
   const subtotal = base + platformTotal + promoter;
   const vat = currency === "NGN" ? round2(subtotal * VAT_RATE) : 0;
   return {
@@ -187,15 +222,16 @@ export function productBreakdown(
   };
 }
 
-/** Reseller markup breakdown: markup replaces the 20% affiliate commission. */
+/** Reseller markup breakdown: markup replaces the affiliate commission. */
 export function resellerBreakdown(
   basePrice: number,
   resellerPrice: number,
   currency: KudiCurrency,
+  marketplaceRate = PLATFORM_RATE,
 ): PriceBreakdown & { markupProfit: number } {
   const base = Math.max(0, basePrice);
   const sale = Math.max(base, resellerPrice);
-  const platform = round2(sale * PLATFORM_RATE);
+  const platform = round2(sale * marketplaceRate);
   const subtotal = sale + platform;
   const vat = currency === "NGN" ? round2(subtotal * VAT_RATE) : 0;
   return {

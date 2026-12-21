@@ -281,16 +281,14 @@ const UsersTab = () => {
         ? null
         : new Date(Date.now() + planDays * 86_400_000).toISOString();
 
-      const { error } = await supabase
-        .from("profiles")
-        .update({
-          assigned_role: editForm.assigned_role,
-          user_type: editForm.user_type,
-          subscription_type: isFree ? null : editForm.access,
-          has_active_subscription: !isFree,
-          subscription_expires_at: expiresAt,
-        })
-        .eq("id", selectedUser.id);
+      const { error } = await supabase.rpc("admin_update_user_account", {
+        p_user_id: selectedUser.id,
+        p_assigned_role: editForm.assigned_role,
+        p_user_type: editForm.user_type,
+        p_subscription_type: isFree ? null : editForm.access,
+        p_has_active_subscription: !isFree,
+        p_subscription_expires_at: expiresAt,
+      });
 
       if (error) throw error;
 
@@ -305,7 +303,7 @@ const UsersTab = () => {
       console.error("Error updating user:", error);
       toast({
         title: "Error",
-        description: "Failed to update user",
+        description: error instanceof Error ? error.message : "Failed to update user",
         variant: "destructive",
       });
     }

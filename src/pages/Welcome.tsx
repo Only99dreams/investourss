@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Twitter, Instagram, Youtube, MessageCircle } from "lucide-react";
+import { Twitter, Instagram, Youtube, MessageCircle, Globe } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import investoursLogo from "@/assets/investours-logo.png";
 
 const gains = [
@@ -15,9 +16,21 @@ const gains = [
 
 const Welcome = () => {
   const { user, isLoading } = useAuth();
+  const { currency, toggleCurrency, isDetecting } = useCurrency();
 
   return (
     <div className="min-h-screen min-h-[100svh] flex flex-col relative overflow-hidden gradient-hero">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={toggleCurrency}
+        title={`Switch to ${currency === "NGN" ? "USD" : "NGN"}`}
+        aria-label={`Change currency. Currently ${currency}. Switch to ${currency === "NGN" ? "USD" : "NGN"}.`}
+        className="absolute right-4 top-4 z-20 gap-1.5"
+      >
+        <Globe className="h-4 w-4" />
+        {isDetecting ? "…" : currency}
+      </Button>
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary/5 rounded-full blur-3xl" />
         <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-accent/5 rounded-full blur-3xl" />

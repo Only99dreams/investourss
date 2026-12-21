@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/contexts/CurrencyContext";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { useToast } from "@/hooks/use-toast";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import {
@@ -36,6 +37,7 @@ import {
 export function MarketplaceSection() {
   const { user } = useAuth();
   const { currency } = useCurrency();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const type = currency === "USD" ? "USD" : "NGN";
 
@@ -155,11 +157,17 @@ export function MarketplaceSection() {
             )}
           </CardTitle>
           <CardDescription>
-            Share any product with your referral ID and earn 20% affiliate commission.
+            Share any product with your referral ID and earn{" "}
+            {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
             {hasPremium
               ? " With your active premium plan, you can set a higher price and add a marked-up copy to your own store."
               : " An active premium plan is needed to mark up a product. You can still share existing products to earn commission."}
           </CardDescription>
+          {ratesError ? (
+            <p role="status" className="text-sm text-destructive">
+              Current commission rates could not be verified; displayed estimates may be outdated.
+            </p>
+          ) : null}
         </CardHeader>
       </Card>
 
@@ -225,7 +233,7 @@ export function MarketplaceSection() {
             <DialogDescription>
               A copy of this product moves to My Store at your price. The original
               product and its price stay on the Marketplace. Your markup profit replaces
-              the 20% affiliate commission.
+              the {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
             </DialogDescription>
           </DialogHeader>
           {selected ? (
@@ -237,7 +245,10 @@ export function MarketplaceSection() {
                 </p>
                 <p className="text-muted-foreground">
                   Buyer pays (without markup):{" "}
-                  {formatKudiMoney(productBreakdown(kudiPrice(selected, type), type, "affiliate").final, type)}
+                  {formatKudiMoney(
+                    productBreakdown(kudiPrice(selected, type), type, "affiliate", rates).final,
+                    type,
+                  )}
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import investoursLogo from "@/assets/investours-logo.png";
+import cowryIcon from "@/assets/Investours1b.png";
 
 const Auth = () => {
   const [searchParams] = useSearchParams();
@@ -105,8 +105,8 @@ const Auth = () => {
           <CardHeader className="text-center pb-2">
             <Link to="/" className="inline-block mx-auto mb-4">
               <img 
-                src={investoursLogo} 
-                alt="INVESTOURS" 
+                src={cowryIcon}
+                alt="Investours cowry icon"
                 className="w-16 h-16"
               />
             </Link>

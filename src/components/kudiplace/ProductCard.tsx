@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useAuth } from "@/hooks/useAuth";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import {
   formatKudiMoney,
   kudiPrice,
@@ -38,11 +39,14 @@ export function ProductCard({
 }: ProductCardProps) {
   const { currency } = useCurrency();
   const { profile } = useAuth();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const type = currency === "USD" ? "USD" : "NGN";
   const base = kudiPrice(product, type);
   const salePrice = reseller ? resellerPrice(reseller, type) : base;
-  const resellerSplit = reseller ? resellerBreakdown(base, salePrice, type) : null;
-  const breakdown = reseller ? null : productBreakdown(base, type, "affiliate");
+  const resellerSplit = reseller
+    ? resellerBreakdown(base, salePrice, type, rates.marketplaceCommission)
+    : null;
+  const breakdown = reseller ? null : productBreakdown(base, type, "affiliate", rates);
   const displayPrice = resellerSplit ? resellerSplit.final : (breakdown?.final ?? base);
   const shareUrl = productShareUrl(product.id, profile?.referral_code);
   const shareText = productShareText(product, shareUrl);
@@ -117,6 +121,11 @@ export function ProductCard({
           {reseller ? (
             <p className="text-[11px] text-muted-foreground">
               Your price {formatKudiMoney(salePrice, type)} · original {formatKudiMoney(base, type)}
+            </p>
+          ) : null}
+          {ratesError ? (
+            <p className="text-[11px] text-destructive">
+              Current commission rates could not be verified; this estimate may be outdated.
             </p>
           ) : null}
         </div>

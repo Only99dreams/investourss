@@ -10,7 +10,7 @@ import {
   Target, LogOut, Shield, Umbrella, Award, ScanSearch, PieChart, History, ShieldCheck, BookOpen, BadgeCheck,
   Store, ShoppingBag, BarChart3
 } from "lucide-react";
-import investoursLogo from "@/assets/investours-logo.png";
+import cowryIcon from "@/assets/Investours1b.png";
 
 const sidebarItems = [
   { icon: GraduationCap, label: "Education", path: "/dashboard/education" },
@@ -98,8 +98,8 @@ export function DashboardSidebar() {
     <aside className="w-64 bg-card border-r border-border h-svh flex flex-col">
       <div className="p-4 border-b border-border shrink-0">
         <Link to="/home" className="flex items-center gap-2">
-          <img src={investoursLogo} alt="Investours" className="w-8 h-8" />
-          <span className="font-bold text-lg">Investours</span>
+          <img src={cowryIcon} alt="Cowry icon" className="w-8 h-8" />
+          <span className="font-bold text-lg">Home</span>
         </Link>
       </div>
 

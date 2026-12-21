@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { Tag, Plus, Copy, Eye, EyeOff, Clock, CheckCircle, XCircle } from "lucide-react";
+import { Tag, Plus, Copy, Eye, EyeOff, Clock, CheckCircle, XCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface PromoCode {
@@ -27,6 +27,7 @@ interface PromoCode {
   plan_type: string;
   applies_to: string;
   franchise_plan?: string | null;
+  franchise_fixed_price?: boolean;
   credit_pack_id: string | null;
   created_by: string;
   created_at: string;
@@ -52,9 +53,14 @@ interface PromoUseRow {
 
 const FRANCHISE_PLAN_LABELS: Record<string, string> = {
   all: 'Any franchise plan',
-  ebooks: 'Ebooks Franchise - N195,000',
-  audiobooks: 'Audiobooks Franchise - N585,000',
-  complete: 'Complete Franchise - N1,755,000',
+  ebooks: 'Ebooks Franchise',
+  audiobooks: 'Audiobooks Franchise',
+  complete: 'Complete Franchise',
+};
+const FRANCHISE_FIXED_PRICE_LABELS: Record<string, string> = {
+  ebooks: '₦60,000 fixed NGN price',
+  audiobooks: '₦180,000 fixed NGN price',
+  complete: '₦540,000 fixed NGN price',
 };
 
 const errorMessage = (error: unknown, fallback: string) =>
@@ -71,6 +77,8 @@ export default function PromoCodesTab() {
   const [isCreating, setIsCreating] = useState(false);
   const [promoUses, setPromoUses] = useState<PromoUseRow[]>([]);
   const [usageCode, setUsageCode] = useState<PromoCode | null>(null);
+  const [promoSearch, setPromoSearch] = useState("");
+  const [usageSearch, setUsageSearch] = useState("");
 
   // Form state
   const [formData, setFormData] = useState({
@@ -84,11 +92,7 @@ export default function PromoCodesTab() {
     franchise_plan: 'all',
   });
 
-  useEffect(() => {
-    void fetchCreditPacks().then(() => fetchPromoCodes());
-  }, []);
-
-  const fetchCreditPacks = async () => {
+  const fetchCreditPacks = useCallback(async () => {
     const { data } = await supabase
       .from('audit_credit_packs')
       .select('id,name')
@@ -96,9 +100,9 @@ export default function PromoCodesTab() {
     const options = (data ?? []) as CreditPackOption[];
     creditPacksRef.current = options;
     setCreditPacks(options);
-  };
+  }, []);
 
-  const fetchPromoCodes = async () => {
+  const fetchPromoCodes = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('promo_codes')
@@ -130,18 +134,20 @@ export default function PromoCodesTab() {
       setPromoCodes(codesWithCreators);
 
       // Load every promo code use with the user details for reporting.
-      const { data: uses } = await supabase
+      const { data: uses, error: usesError } = await supabase
         .from('promo_code_uses')
         .select('*')
         .order('used_at', { ascending: false });
+      if (usesError) throw usesError;
       const useRows = (uses ?? []) as PromoUseRow[];
       const userIds = Array.from(new Set(useRows.map((u) => u.user_id).filter(Boolean) as string[]));
       const profileMap = new Map<string, { full_name: string | null; email: string | null }>();
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase
+        const { data: profiles, error: profilesError } = await supabase
           .from('profiles')
           .select('id, full_name, email')
           .in('id', userIds);
+        if (profilesError) throw profilesError;
         for (const p of (profiles ?? []) as { id: string; full_name: string | null; email: string | null }[]) {
           profileMap.set(p.id, { full_name: p.full_name, email: p.email });
         }
@@ -162,7 +168,11 @@ export default function PromoCodesTab() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    void fetchCreditPacks().then(fetchPromoCodes);
+  }, [fetchCreditPacks, fetchPromoCodes]);
 
   const generatePromoCode = async () => {
     if (!formData.campaign_name || !formData.discount_percentage) {
@@ -212,6 +222,8 @@ export default function PromoCodesTab() {
           applies_to: formData.applies_to,
           franchise_plan:
             formData.applies_to === 'franchise' ? formData.franchise_plan : 'all',
+          franchise_fixed_price:
+            formData.applies_to === 'franchise' && formData.franchise_plan !== 'all',
           credit_pack_id:
             formData.applies_to !== 'subscription' && formData.credit_pack_id !== 'all'
               ? formData.credit_pack_id
@@ -298,6 +310,23 @@ export default function PromoCodesTab() {
     return <Badge className="bg-green-100 text-green-800">Active</Badge>;
   };
 
+  const filteredPromoCodes = promoCodes.filter((code) => {
+    const query = promoSearch.trim().toLowerCase();
+    return !query || code.code.toLowerCase().includes(query) || code.campaign_name.toLowerCase().includes(query);
+  });
+  const filteredPromoUses = promoUses.filter((use) => {
+    const code = promoCodes.find((item) => item.id === use.promo_code_id)?.code ?? "";
+    const query = usageSearch.trim().toLowerCase();
+    return (
+      (!usageCode || use.promo_code_id === usageCode.id) &&
+      (!query ||
+        code.toLowerCase().includes(query) ||
+        (use.user_name ?? "").toLowerCase().includes(query) ||
+        (use.user_email ?? "").toLowerCase().includes(query) ||
+        (use.plan_type ?? "").toLowerCase().includes(query))
+    );
+  });
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -345,6 +374,11 @@ export default function PromoCodesTab() {
                   value={formData.discount_percentage}
                   onChange={(e) => setFormData({ ...formData, discount_percentage: e.target.value })}
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formData.applies_to === 'franchise'
+                    ? 'For a specific franchise plan, NGN checkout uses its fixed promo price. This percentage still applies to USD checkout and to “Any franchise plan” codes.'
+                    : 'Enter a percentage from 1 to 100.'}
+                </p>
               </div>
 
               <div>
@@ -434,9 +468,9 @@ export default function PromoCodesTab() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Any franchise plan</SelectItem>
-                      <SelectItem value="ebooks">Ebooks Franchise - N195,000</SelectItem>
-                      <SelectItem value="audiobooks">Audiobooks Franchise - N585,000</SelectItem>
-                      <SelectItem value="complete">Complete Franchise - N1,755,000</SelectItem>
+                      <SelectItem value="ebooks">Ebooks Franchise - ₦60,000 promo price</SelectItem>
+                      <SelectItem value="audiobooks">Audiobooks Franchise - ₦180,000 promo price</SelectItem>
+                      <SelectItem value="complete">Complete Franchise - ₦540,000 promo price</SelectItem>
                     </SelectContent>
                   </Select>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -506,6 +540,16 @@ export default function PromoCodesTab() {
         <CardHeader>
           <CardTitle>All Promo Codes</CardTitle>
           <CardDescription>View and manage all promotional codes</CardDescription>
+          <div className="relative max-w-sm pt-2">
+            <Search className="absolute left-3 top-5 h-4 w-4 text-muted-foreground" />
+            <Input
+              aria-label="Search promo codes"
+              placeholder="Search by code or campaign"
+              className="pl-9"
+              value={promoSearch}
+              onChange={(event) => setPromoSearch(event.target.value)}
+            />
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -513,6 +557,10 @@ export default function PromoCodesTab() {
           ) : promoCodes.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               No promo codes created yet
+            </div>
+          ) : filteredPromoCodes.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No promo codes match your search.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -522,7 +570,7 @@ export default function PromoCodesTab() {
                   <TableHead>Code</TableHead>
                   <TableHead>Campaign</TableHead>
                   <TableHead>Applies To</TableHead>
-                  <TableHead>Discount</TableHead>
+                  <TableHead>Discount %</TableHead>
                   <TableHead>Uses</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Expires</TableHead>
@@ -531,7 +579,7 @@ export default function PromoCodesTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {promoCodes.map((code) => (
+                {filteredPromoCodes.map((code) => (
                   <TableRow key={code.id}>
                     <TableCell className="font-mono font-medium">
                       <div className="flex items-center gap-2">
@@ -563,7 +611,9 @@ export default function PromoCodesTab() {
                       )}
                       {code.applies_to === 'franchise' && (
                         <span className="mt-1 block text-xs text-muted-foreground">
-                          {FRANCHISE_PLAN_LABELS[code.franchise_plan ?? 'all'] ?? 'Any franchise plan'}
+                          {code.franchise_fixed_price && code.franchise_plan && code.franchise_plan !== 'all'
+                            ? `${FRANCHISE_PLAN_LABELS[code.franchise_plan]} · ${FRANCHISE_FIXED_PRICE_LABELS[code.franchise_plan]}`
+                            : `${FRANCHISE_PLAN_LABELS[code.franchise_plan ?? 'all'] ?? 'Any franchise plan'} · ${code.discount_percentage}% off`}
                         </span>
                       )}
                       {(code.applies_to === 'credits' || code.applies_to === 'both') && (
@@ -620,12 +670,24 @@ export default function PromoCodesTab() {
         <CardHeader>
           <CardTitle>Promo Code Users</CardTitle>
           <CardDescription>
-            Everyone who has used a promo code. Filter by code with the eye button in the table above.
+            Search by promo code, user name, email, or plan. The eye button filters to one code.
           </CardDescription>
+          <div className="relative max-w-sm pt-2">
+            <Search className="absolute left-3 top-5 h-4 w-4 text-muted-foreground" />
+            <Input
+              aria-label="Search promo code usage"
+              placeholder="Search code, user, email, or plan"
+              className="pl-9"
+              value={usageSearch}
+              onChange={(event) => setUsageSearch(event.target.value)}
+            />
+          </div>
         </CardHeader>
         <CardContent>
           {promoUses.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">No promo code has been used yet.</div>
+          ) : filteredPromoUses.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground">No promo code uses match your search.</div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -635,14 +697,12 @@ export default function PromoCodesTab() {
                     <TableHead>User</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Used For</TableHead>
-                    <TableHead>Discount</TableHead>
+                    <TableHead>Discount amount</TableHead>
                     <TableHead>Used At</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {promoUses
-                    .filter((u) => !usageCode || u.promo_code_id === usageCode.id)
-                    .map((use) => {
+                  {filteredPromoUses.map((use) => {
                       const code = promoCodes.find((c) => c.id === use.promo_code_id);
                       return (
                         <TableRow key={use.id}>
@@ -650,7 +710,7 @@ export default function PromoCodesTab() {
                           <TableCell>{use.user_name}</TableCell>
                           <TableCell>{use.user_email}</TableCell>
                           <TableCell>{use.plan_type ?? '—'}</TableCell>
-                          <TableCell>{use.discount_applied ?? 0}%</TableCell>
+                          <TableCell>{use.discount_applied ?? 0}</TableCell>
                           <TableCell>{use.used_at ? new Date(use.used_at).toLocaleString() : '—'}</TableCell>
                         </TableRow>
                       );
@@ -682,26 +742,26 @@ export default function PromoCodesTab() {
                   <TableHead>User</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Used For</TableHead>
-                  <TableHead>Discount</TableHead>
+                  <TableHead>Discount amount</TableHead>
                   <TableHead>Used At</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {promoUses
+                {filteredPromoUses
                   .filter((u) => u.promo_code_id === usageCode?.id)
                   .map((use) => (
                     <TableRow key={use.id}>
                       <TableCell>{use.user_name}</TableCell>
                       <TableCell>{use.user_email}</TableCell>
                       <TableCell>{use.plan_type ?? '—'}</TableCell>
-                      <TableCell>{use.discount_applied ?? 0}%</TableCell>
+                      <TableCell>{use.discount_applied ?? 0}</TableCell>
                       <TableCell>{use.used_at ? new Date(use.used_at).toLocaleString() : '—'}</TableCell>
                     </TableRow>
                   ))}
               </TableBody>
             </Table>
-            {promoUses.filter((u) => u.promo_code_id === usageCode?.id).length === 0 && (
-              <p className="py-6 text-center text-sm text-muted-foreground">No one has used this code yet.</p>
+            {filteredPromoUses.filter((u) => u.promo_code_id === usageCode?.id).length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">No usage matches this search.</p>
             )}
           </div>
         </DialogContent>

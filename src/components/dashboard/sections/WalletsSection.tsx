@@ -26,6 +26,7 @@ import { Wallet, Gem, DollarSign, ArrowUpRight, ArrowDownRight, Clock, Building2
 import { formatMoney, normaliseCurrency, type Currency } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 
 interface WalletData {
   id: string;
@@ -41,10 +42,12 @@ interface WalletData {
 export function WalletsSection() {
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const { rates, error: ratesError } = usePublicCommissionRates();
   const [wallet, setWallet] = useState<WalletData | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [transactions, setTransactions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const withdrawalFeeLabel = (rate: number) => `${Number((rate * 100).toFixed(2))}%`;
 
   // Bank Details State
   const [isBankDialogOpen, setIsBankDialogOpen] = useState(false);
@@ -433,7 +436,10 @@ export function WalletsSection() {
                       <p className="text-xs text-muted-foreground">
                         Minimum withdrawal: {formatMoney(withdrawalMinimum, withdrawalCurrency)}
                       </p>
-                      <p className="text-xs text-muted-foreground">Processing fee: 10% (Paying Users) - 15% (Free Users)</p>
+                      <p className="text-xs text-muted-foreground">
+                        Processing fee: {withdrawalFeeLabel(rates.premiumWithdrawalFee)} (Paying Users) -{" "}
+                        {withdrawalFeeLabel(rates.generalWithdrawalFee)} (Free Users)
+                      </p>
                     </div>
                   </div>
                   <DialogFooter>
@@ -487,7 +493,15 @@ export function WalletsSection() {
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div>
               <p className="text-muted-foreground">Processing Fee</p>
-              <p className="font-medium">10% (Paying Users) - 15% (Free Users)</p>
+              <p className="font-medium">
+                {withdrawalFeeLabel(rates.premiumWithdrawalFee)} (Paying Users) -{" "}
+                {withdrawalFeeLabel(rates.generalWithdrawalFee)} (Free Users)
+              </p>
+              {ratesError ? (
+                <p role="status" className="mt-1 text-xs text-destructive">
+                  Current rates could not be verified; displayed fees may be outdated.
+                </p>
+              ) : null}
             </div>
             <div>
               <p className="text-muted-foreground">Minimum Withdrawal</p>
