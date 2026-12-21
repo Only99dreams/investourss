@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
 import {
-  DEFAULT_HOMEPAGE_CTA_VISIBILITY,
-  fetchHomepageCtaVisibility,
+  DEFAULT_HOMEPAGE_CTA_SETTINGS,
+  fetchHomepageCtaSettings,
 } from "@/lib/homepageCta";
 
 export const useHomepageCtaVisibility = () => {
-  const [visibility, setVisibility] = useState(DEFAULT_HOMEPAGE_CTA_VISIBILITY);
+  const [settings, setSettings] = useState(DEFAULT_HOMEPAGE_CTA_SETTINGS);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
 
-    fetchHomepageCtaVisibility()
+    fetchHomepageCtaSettings()
       .then((result) => {
-        if (mounted) setVisibility(result);
+        if (mounted) setSettings(result);
       })
       .catch(() => {
-        if (mounted) setVisibility(DEFAULT_HOMEPAGE_CTA_VISIBILITY);
+        if (mounted) setSettings(DEFAULT_HOMEPAGE_CTA_SETTINGS);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -28,8 +28,10 @@ export const useHomepageCtaVisibility = () => {
   }, []);
 
   return {
-    challengeVisible: visibility.challenge,
-    partnerVisible: visibility.partner,
+    challengeVisible: settings.challenge,
+    partnerVisible: settings.partner,
+    challengeLink: settings.challengeLink,
+    partnerLink: settings.partnerLink,
     loading,
   };
 };

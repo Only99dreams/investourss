@@ -3601,13 +3601,22 @@ const Bookmaker = () => {
                     <div>
                       <p className="text-sm font-medium">Ready to publish?</p>
                       <p className="text-xs text-muted-foreground">
-                        Use the publishing tutorials to list your book on Amazon KDP, Selar or Gumroad — and launch it to your audience.
+                        Publish your finished book on KudiPlace to sell it, or use the publishing tutorials for Amazon KDP, Selar or Gumroad.
                       </p>
                     </div>
                   </div>
-                  <Button asChild size="sm" variant="outline">
-                    <Link to="/bookmaker">Publishing guide</Link>
-                  </Button>
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <Button asChild size="sm">
+                      <Link
+                        to={`/dashboard/my-store?publish=1&title=${encodeURIComponent(book.title || "")}`}
+                      >
+                        Publish to KudiPlace
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/bookmaker">Publishing guide</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </div>

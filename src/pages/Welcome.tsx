@@ -98,12 +98,12 @@ const Welcome = () => {
             Get started with AI credits for as low as ₦2,720.
           </motion.p>
 
-          {/* Primary CTA */}
+                    {/* Primary CTA */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.8 }}
-            className="mb-5 sm:mb-6"
+            className="mb-5 sm:mb-6 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
             <Link
               to={user ? "/home" : "/auth?mode=login"}
@@ -119,13 +119,17 @@ const Welcome = () => {
                   animate={{ x: [0, 4, 0] }}
                   transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
                 >
-                  →
+                  {'->'}
                 </motion.span>
               </Button>
             </Link>
+            <Link to="/kudiplace" className="block w-full sm:inline-block">
+              <Button variant="outline" size="xl" className="w-full border-primary/40 px-6 text-primary hover:bg-primary/5 min-[380px]:px-8 sm:w-auto sm:px-10">
+                Sell On KudiPlace
+              </Button>
+            </Link>
           </motion.div>
-
-          {/* What you gain */}
+{/* What you gain */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,7 @@ const SettingsTab = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from("system_settings")
@@ -42,7 +38,11 @@ const SettingsTab = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    void fetchSettings();
+  }, [fetchSettings]);
 
   const updateSetting = async (key: string, value: string) => {
     setSaving(true);
@@ -135,7 +135,7 @@ const SettingsTab = () => {
                   onChange={(e) => handleSettingChange(setting.key, e.target.value)}
                   className="w-24"
                 />
-                <span className="text-sm text-muted-foreground">%</span>
+                <span className="text-sm text-muted-foreground">0.30 = 30%</span>
               </div>
               <Button
                 onClick={() => updateSetting(setting.key, setting.value)}

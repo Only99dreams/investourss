@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   BadgeCheck,
   Crown,
@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Store,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,6 +48,7 @@ import {
   getActiveFranchise,
   getMyStore,
   getStoreAnalytics,
+  deleteStoreProduct,
   hasActivePremium,
   hasMarketplaceAccess,
   listMarketplaceProducts,
@@ -56,10 +58,12 @@ import {
   renameMyStore,
   uploadKudiCover,
   uploadKudiProductFile,
+  updateFranchiseProduct,
   type StoreAnalytics,
 } from "@/lib/kudiplaceApi";
 
 export function MyStoreSection() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile } = useAuth();
   const { currency } = useCurrency();
   const { toast } = useToast();
@@ -76,8 +80,20 @@ export function MyStoreSection() {
   const [franchise, setFranchise] = useState<FranchiseSubscription | null>(null);
   const [franchiseProducts, setFranchiseProducts] = useState<KudiProduct[]>([]);
   const [analytics, setAnalytics] = useState<StoreAnalytics | null>(null);
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<KudiProduct | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [deletingProduct, setDeletingProduct] = useState<KudiProduct | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [priceNgnDraft, setPriceNgnDraft] = useState("");
+  const [priceUsdDraft, setPriceUsdDraft] = useState("");
+  const [commissionDraft, setCommissionDraft] = useState("30");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -90,6 +106,17 @@ export function MyStoreSection() {
   const [productFile, setProductFile] = useState<File | null>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searchParams.get("publish") !== "1") return;
+    const title = searchParams.get("title");
+    if (title) setForm((current) => ({ ...current, title }));
+    setPublishOpen(true);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("publish");
+    nextParams.delete("title");
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -216,6 +243,83 @@ export function MyStoreSection() {
     }
   };
 
+  const openProductEditor = (product: KudiProduct) => {
+    setEditingProduct(product);
+    setPriceNgnDraft(String(product.base_price_ngn));
+    setPriceUsdDraft(String(product.base_price_usd));
+    setCommissionDraft(String(Math.round((product.franchise_commission_rate ?? 0.3) * 100)));
+  };
+
+  const handleUpdateProduct = async () => {
+    if (!editingProduct) return;
+    const priceNgn = Number(priceNgnDraft);
+    const priceUsd = Number(priceUsdDraft);
+    const commissionRate = Number(commissionDraft) / 100;
+    if (
+      !Number.isFinite(priceNgn) ||
+      priceNgn <= 0 ||
+      !Number.isFinite(priceUsd) ||
+      priceUsd <= 0 ||
+      !Number.isFinite(commissionRate) ||
+      commissionRate < 0 ||
+      commissionRate > 1
+    ) {
+      toast({
+        title: "Check the listing values",
+        description: "Both prices must be greater than zero and commission must be 0–100%.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSavingProduct(true);
+    try {
+      const updated = await updateFranchiseProduct(
+        editingProduct.id,
+        priceNgn,
+        priceUsd,
+        commissionRate,
+      );
+      setProducts((current) => current.map((product) => product.id === updated.id ? updated : product));
+      setEditingProduct(null);
+      toast({ title: "Listing updated", description: "Your price and franchise commission are saved." });
+    } catch (error) {
+      toast({
+        title: "Could not update listing",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    setDeleting(true);
+    try {
+      const cleanupErrors = await deleteStoreProduct(deletingProduct);
+      setProducts((current) => current.filter((product) => product.id !== deletingProduct.id));
+      setDeletingProduct(null);
+      await load();
+      toast({
+        title: cleanupErrors.length ? "Product deleted with cleanup issue" : "Product deleted",
+        description: cleanupErrors.length
+          ? `The listing was deleted, but an uploaded file could not be removed: ${cleanupErrors.join("; ")}`
+          : `${deletingProduct.title} was removed from your store.`,
+        variant: cleanupErrors.length ? "destructive" : "default",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not delete product",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -250,6 +354,11 @@ export function MyStoreSection() {
   }
 
   const plan = franchise ? franchisePlan(franchise.plan_code) : null;
+  const franchiseActive = Boolean(
+    franchise?.expires_at &&
+      new Date(franchise.expires_at).getTime() > nowTick &&
+      (!franchise.starts_at || new Date(franchise.starts_at).getTime() <= nowTick),
+  );
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -355,6 +464,45 @@ export function MyStoreSection() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            {(() => {
+              const startedAt = new Date(franchise.starts_at ?? franchise.created_at);
+              const now = nowTick;
+              const totalCycles = 12;
+              const ms30 = 30 * 24 * 60 * 60 * 1000;
+              const elapsedDays = Math.max(0, (now - startedAt.getTime()) / (24 * 60 * 60 * 1000));
+              const completedCycles = Math.min(
+                totalCycles,
+                franchise.ad_allowance_cycles_paid ?? Math.floor(elapsedDays / 30),
+              );
+              const cycleNumber = Math.min(totalCycles, Math.floor(elapsedDays / 30) + 1);
+              const nextCycleEnd = startedAt.getTime() + cycleNumber * ms30;
+              const daysLeft = completedCycles >= totalCycles
+                ? 0
+                : Math.max(0, Math.ceil((nextCycleEnd - now) / (24 * 60 * 60 * 1000)));
+              const cycleProgress = completedCycles >= totalCycles
+                ? 30
+                : Math.min(30, Math.max(0, 30 - daysLeft));
+              return (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-primary/20 bg-background/70 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Ad Allowance Cycles</p>
+                    <p className="mt-1 text-2xl font-bold text-primary">{completedCycles}<span className="text-sm font-semibold text-muted-foreground"> / {totalCycles}</span></p>
+                    <p className="mt-1 text-xs text-muted-foreground">Allowance cycles paid</p>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${(completedCycles / totalCycles) * 100}%` }} />
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-primary/20 bg-background/70 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">30-Day Cycle Timer</p>
+                    <p className="mt-1 text-2xl font-bold text-primary">{daysLeft}<span className="text-sm font-semibold text-muted-foreground"> days</span></p>
+                    <p className="mt-1 text-xs text-muted-foreground">Remaining in current cycle</p>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${(cycleProgress / 30) * 100}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="flex flex-wrap gap-4 text-sm">
               <span className="flex items-center gap-1.5">
                 <Megaphone className="h-4 w-4 text-primary" />
@@ -409,7 +557,13 @@ export function MyStoreSection() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} showOwner={false} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                showOwner={false}
+                onEditListing={franchiseActive ? () => openProductEditor(product) : undefined}
+                onDeleteListing={() => setDeletingProduct(product)}
+              />
             ))}
           </div>
         )}
@@ -554,6 +708,79 @@ export function MyStoreSection() {
             >
               {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {publishing ? "Uploading..." : "Publish"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editingProduct)} onOpenChange={(open) => !open && setEditingProduct(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit franchise listing</DialogTitle>
+            <DialogDescription>
+              Active franchisees can adjust their own product prices and set a product commission.
+              Expired franchises use the standard 20% affiliate commission.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="font-medium">{editingProduct?.title}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="edit-price-ngn">Price in Naira (₦)</Label>
+                <Input id="edit-price-ngn" type="number" min="0.01" value={priceNgnDraft} onChange={(e) => setPriceNgnDraft(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="edit-price-usd">Price in Dollars ($)</Label>
+                <Input id="edit-price-usd" type="number" min="0.01" step="0.01" value={priceUsdDraft} onChange={(e) => setPriceUsdDraft(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="edit-franchise-commission">Franchisee commission (%)</Label>
+              <Input id="edit-franchise-commission" type="number" min="0" max="100" step="1" value={commissionDraft} onChange={(e) => setCommissionDraft(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingProduct(null)} disabled={savingProduct}>Cancel</Button>
+            <Button onClick={handleUpdateProduct} disabled={savingProduct}>
+              {savingProduct ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save listing
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deletingProduct)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeletingProduct(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this product?</DialogTitle>
+            <DialogDescription>
+              {deletingProduct?.title} will be removed from your store and marketplace. Products
+              with pending or completed purchases cannot be permanently deleted, to protect
+              checkout and buyer access.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingProduct(null)}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void handleDeleteProduct()}
+              disabled={deleting}
+            >
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+              Delete product
             </Button>
           </DialogFooter>
         </DialogContent>

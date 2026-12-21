@@ -23,8 +23,9 @@ import { GraduationCap, Play, CheckCircle, Lock, Clock, Trophy, Share2, Copy, Tw
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useSearchParams, Link } from "react-router-dom";
-import { meetsPlan, planLabel } from "@/lib/subscription";
+import { activePlanRank, planLabel, planRank } from "@/lib/subscription";
 import { getVideoEmbedUrl } from "@/lib/videoEmbed";
+import { getActiveFranchise } from "@/lib/kudiplaceApi";
 
 interface ContentCategory {
   id: string;
@@ -65,6 +66,16 @@ export function EducationSection() {
   const [selectedModule, setSelectedModule] = useState<Module | null>(null);
   const [isVideoOpen, setIsVideoOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(true);
+  const [franchisePrivilege, setFranchisePrivilege] = useState<{
+    planCode: string;
+    expiresAt: string;
+  } | null>(null);
+  const [nowTick, setNowTick] = useState(Date.now());
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => window.clearInterval(timerId);
+  }, []);
 
   useEffect(() => {
     if (isVideoOpen) {
@@ -75,6 +86,17 @@ export function EducationSection() {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        if (user) {
+          const franchise = await getActiveFranchise(user.id);
+          setFranchisePrivilege(
+            franchise?.expires_at
+              ? { planCode: franchise.plan_code, expiresAt: franchise.expires_at }
+              : null,
+          );
+        } else {
+          setFranchisePrivilege(null);
+        }
+
         console.log("Starting data fetch...");
         console.log("User:", user);
         console.log("Profile:", profile);
@@ -173,7 +195,23 @@ export function EducationSection() {
   const isModuleLocked = (module: Module) => {
     // A lapsed plan keeps `subscription_type` in the profile, so access is
     // checked against the live plan rather than the stored label.
-    if (!meetsPlan(profile, module.tier_required)) return true;
+    const franchiseActive = Boolean(
+      franchisePrivilege && new Date(franchisePrivilege.expiresAt).getTime() > nowTick,
+    );
+    const franchisePlan = !franchiseActive
+      ? null
+      : franchisePrivilege?.planCode === "ebooks"
+      ? "quarterly"
+      : franchisePrivilege?.planCode === "audiobooks"
+        ? "biennial"
+        : franchisePrivilege?.planCode === "complete"
+          ? "annual"
+          : null;
+    const availablePlanRank = Math.max(
+      activePlanRank(profile),
+      franchisePlan ? planRank(franchisePlan) : 0,
+    );
+    if (availablePlanRank < planRank(module.tier_required)) return true;
 
     // Check BDE requirements
     const hasBdeCategories = module.education_module_categories?.some(

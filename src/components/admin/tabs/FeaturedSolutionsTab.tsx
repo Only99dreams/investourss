@@ -17,9 +17,10 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Eye, Loader2, Save, Star, Trash2 } from "lucide-react";
 import {
-  fetchHomepageCtaVisibility,
-  saveHomepageCtaVisibility,
-  type HomepageCtaVisibility,
+  DEFAULT_HOMEPAGE_CTA_SETTINGS,
+  fetchHomepageCtaSettings,
+  saveHomepageCtaSettings,
+  type HomepageCtaSettings,
 } from "@/lib/homepageCta";
 
 interface FeaturedSolution {
@@ -38,10 +39,7 @@ const FeaturedSolutionsTab = () => {
   const { toast } = useToast();
   const [items, setItems] = useState<FeaturedSolution[]>([]);
   const [loading, setLoading] = useState(true);
-  const [ctaVisibility, setCtaVisibility] = useState<HomepageCtaVisibility>({
-    challenge: true,
-    partner: false,
-  });
+  const [ctaSettings, setCtaSettings] = useState<HomepageCtaSettings>(DEFAULT_HOMEPAGE_CTA_SETTINGS);
   const [ctaLoading, setCtaLoading] = useState(true);
   const [ctaSaving, setCtaSaving] = useState(false);
 
@@ -61,8 +59,8 @@ const FeaturedSolutionsTab = () => {
 
   useEffect(() => {
     fetchItems();
-    fetchHomepageCtaVisibility()
-      .then(setCtaVisibility)
+    fetchHomepageCtaSettings()
+      .then(setCtaSettings)
       .catch((error) => console.error("Failed to load homepage button settings:", error))
       .finally(() => setCtaLoading(false));
   }, []);
@@ -71,15 +69,19 @@ const FeaturedSolutionsTab = () => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
   };
 
-  const updateCtaVisibility = (key: keyof HomepageCtaVisibility, value: boolean) => {
-    setCtaVisibility((prev) => ({ ...prev, [key]: value }));
+  const updateCtaVisibility = (key: "challenge" | "partner", value: boolean) => {
+    setCtaSettings((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const updateCtaLink = (key: "challengeLink" | "partnerLink", value: string) => {
+    setCtaSettings((prev) => ({ ...prev, [key]: value }));
   };
 
   const saveCtaVisibility = async () => {
     setCtaSaving(true);
     try {
-      await saveHomepageCtaVisibility(ctaVisibility);
-      toast({ title: "Saved", description: "Homepage button visibility updated." });
+      await saveHomepageCtaSettings(ctaSettings);
+      toast({ title: "Saved", description: "Homepage button settings updated." });
     } catch (error) {
       toast({
         title: "Save failed",
@@ -139,26 +141,41 @@ const FeaturedSolutionsTab = () => {
           {[
             {
               key: "challenge" as const,
+              linkKey: "challengeLink" as const,
               title: "Creativity & Enterprise Challenge",
-              description: "Opens the competition website in a new tab.",
+              description: "Shown on the homepage hero when enabled.",
+              placeholder: "https://competition.investours.app/",
             },
             {
               key: "partner" as const,
+              linkKey: "partnerLink" as const,
               title: "Enterprise Partners Program",
-              description: "Opens the Investours ambassador and partner page.",
+              description: "Shown on the homepage/BookMaker hero when enabled.",
+              placeholder: "/ambassador",
             },
           ].map((item) => (
-            <div key={item.key} className="flex items-center justify-between gap-4 rounded-lg border p-3 md:p-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{item.title}</p>
-                <p className="text-xs text-muted-foreground">{item.description}</p>
+            <div key={item.key} className="rounded-lg border p-3 md:p-4 space-y-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{item.title}</p>
+                  <p className="text-xs text-muted-foreground">{item.description}</p>
+                </div>
+                <Switch
+                  checked={ctaSettings[item.key]}
+                  onCheckedChange={(value) => updateCtaVisibility(item.key, value)}
+                  disabled={ctaLoading || ctaSaving}
+                  aria-label={`Show ${item.title} on the homepage`}
+                />
               </div>
-              <Switch
-                checked={ctaVisibility[item.key]}
-                onCheckedChange={(value) => updateCtaVisibility(item.key, value)}
-                disabled={ctaLoading || ctaSaving}
-                aria-label={`Show ${item.title} on the homepage`}
-              />
+              <div className="space-y-1">
+                <Label className="text-xs">Button link / landing page</Label>
+                <Input
+                  value={ctaSettings[item.linkKey]}
+                  onChange={(e) => updateCtaLink(item.linkKey, e.target.value)}
+                  placeholder={item.placeholder}
+                  disabled={ctaLoading || ctaSaving}
+                />
+              </div>
             </div>
           ))}
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
@@ -169,7 +186,7 @@ const FeaturedSolutionsTab = () => {
               ) : (
                 <Save className="w-4 h-4 mr-2" />
               )}
-              Save visibility
+              Save hero settings
             </Button>
           </div>
         </CardContent>

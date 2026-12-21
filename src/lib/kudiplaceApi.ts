@@ -250,6 +250,57 @@ export async function publishProduct(input: {
   return data as KudiProduct;
 }
 
+export async function updateFranchiseProduct(
+  productId: string,
+  priceNgn: number,
+  priceUsd: number,
+  commissionRate: number,
+): Promise<KudiProduct> {
+  const { data, error } = await db.rpc("kudiplace_update_franchise_product", {
+    p_product_id: productId,
+    p_price_ngn: priceNgn,
+    p_price_usd: priceUsd,
+    p_commission_rate: commissionRate,
+  });
+  if (error) throw error;
+  return data as KudiProduct;
+}
+
+export async function deleteStoreProduct(product: KudiProduct): Promise<string[]> {
+  const { error } = await db.rpc("kudiplace_delete_product", {
+    p_product_id: product.id,
+  });
+  if (error) throw error;
+
+  const cleanupErrors: string[] = [];
+  if (product.product_file_path) {
+    const { error: fileError } = await supabase.storage
+      .from(KUDI_PRODUCT_BUCKET)
+      .remove([product.product_file_path]);
+    if (fileError) cleanupErrors.push(fileError.message);
+  }
+
+  const coverPrefix = `/storage/v1/object/public/${KUDI_COVER_BUCKET}/`;
+  if (product.cover_url) {
+    try {
+      const coverUrl = new URL(product.cover_url);
+      if (coverUrl.pathname.includes(coverPrefix)) {
+        const path = decodeURIComponent(coverUrl.pathname.split(coverPrefix)[1]);
+        const { error: coverError } = await supabase.storage
+          .from(KUDI_COVER_BUCKET)
+          .remove([path]);
+        if (coverError) cleanupErrors.push(coverError.message);
+      }
+    } catch (error) {
+      cleanupErrors.push(
+        error instanceof Error ? error.message : "Could not clean up the product cover.",
+      );
+    }
+  }
+
+  return cleanupErrors;
+}
+
 export async function saveMarkup(
   productId: string,
   priceNgn: number,
@@ -277,6 +328,8 @@ export async function getActiveFranchise(userId: string): Promise<FranchiseSubsc
     .select("*")
     .eq("user_id", userId)
     .eq("status", "active")
+    .lte("starts_at", new Date().toISOString())
+    .gt("expires_at", new Date().toISOString())
     .order("expires_at", { ascending: false })
     .limit(1)
     .maybeSingle();

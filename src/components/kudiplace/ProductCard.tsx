@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Headphones, Tag } from "lucide-react";
+import { BookOpen, Headphones, Pencil, Tag, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -23,9 +24,18 @@ interface ProductCardProps {
   reseller?: ResellerProduct | null;
   showShare?: boolean;
   showOwner?: boolean;
+  onEditListing?: () => void;
+  onDeleteListing?: () => void;
 }
 
-export function ProductCard({ product, reseller, showShare = true, showOwner = true }: ProductCardProps) {
+export function ProductCard({
+  product,
+  reseller,
+  showShare = true,
+  showOwner = true,
+  onEditListing,
+  onDeleteListing,
+}: ProductCardProps) {
   const { currency } = useCurrency();
   const { profile } = useAuth();
   const type = currency === "USD" ? "USD" : "NGN";
@@ -57,6 +67,34 @@ export function ProductCard({ product, reseller, showShare = true, showOwner = t
             <Tag className="mr-1 h-3 w-3" /> My Markup
           </Badge>
         ) : null}
+        {onEditListing || onDeleteListing ? (
+          <div className="absolute right-2 top-2 flex gap-1">
+            {onEditListing ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onEditListing}
+                aria-label={`Edit ${product.title} price and commission`}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            ) : null}
+            {onDeleteListing ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onDeleteListing}
+                aria-label={`Delete ${product.title}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <CardContent className="flex flex-1 flex-col gap-2 p-4">
         <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`} className="line-clamp-2 font-semibold hover:text-primary">
@@ -80,12 +118,7 @@ export function ProductCard({ product, reseller, showShare = true, showOwner = t
             <p className="text-[11px] text-muted-foreground">
               Your price {formatKudiMoney(salePrice, type)} · original {formatKudiMoney(base, type)}
             </p>
-          ) : (
-            <p className="text-[11px] text-muted-foreground">
-              Price {formatKudiMoney(base, type)} + 20% platform + 20% promoter
-              {type === "NGN" ? " + 7.5% VAT" : ""}
-            </p>
-          )}
+          ) : null}
         </div>
         {showShare ? (
           <div className="pt-2">

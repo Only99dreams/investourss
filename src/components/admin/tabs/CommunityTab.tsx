@@ -45,10 +45,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, MessageSquare, CheckCircle, Eye, EyeOff, Trash2, Plus, Tag, ArrowUp, ArrowDown, GripVertical, Vote, Pencil } from "lucide-react";
+import { Loader2, MessageSquare, CheckCircle, Eye, EyeOff, Trash2, Plus, Tag, ArrowUp, ArrowDown, GripVertical, Vote, Pencil, Share2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ClosedVotesPanel } from "@/components/admin/ClosedVotesPanel";
+import {
+  DEFAULT_AIWC_SHARE_SETTINGS,
+  fetchAiwcShareSettings,
+  saveAiwcShareSettings,
+  type AiwcShareSettings,
+} from "@/lib/shareSettings";
 
 const ICON_OPTIONS = ["Banknote", "Briefcase", "Handshake", "Rocket", "GraduationCap", "Calendar", "Megaphone", "Tag"];
 const COLOR_OPTIONS = [
@@ -199,6 +205,8 @@ const CommunityTab = () => {
   const [newClosesAt, setNewClosesAt] = useState("");
   const [changeCategoryPostId, setChangeCategoryPostId] = useState<string | null>(null);
   const [newCategoryValue, setNewCategoryValue] = useState("");
+  const [shareSettings, setShareSettings] = useState<AiwcShareSettings>(DEFAULT_AIWC_SHARE_SETTINGS);
+  const [shareSaving, setShareSaving] = useState(false);
   const { toast } = useToast();
   const { user, roles, profile } = useAuth();
 
@@ -361,11 +369,30 @@ const CommunityTab = () => {
       fetchPosts();
       fetchCategories();
       void fetchStages();
+      void fetchAiwcShareSettings()
+        .then(setShareSettings)
+        .catch((error) => console.error("Failed to load share settings:", error));
     } else {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isAdmin]);
+
+  const saveShareSettings = async () => {
+    setShareSaving(true);
+    try {
+      await saveAiwcShareSettings(shareSettings);
+      toast({ title: "Share settings saved", description: "Contestants will use the new auto-share message." });
+    } catch (error) {
+      toast({
+        title: "Save failed",
+        description: error instanceof Error ? error.message : "Could not save share settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setShareSaving(false);
+    }
+  };
 
   const fetchPosts = async () => {
     try {
@@ -573,6 +600,50 @@ const CommunityTab = () => {
 
   return (
     <div className="space-y-6">
+      {/* Admin-controlled auto-share message for challenge contestants. */}
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Share2 className="w-5 h-5" /> Contestant Auto-Share Message
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1">
+              <Label>Message shared by contestants</Label>
+              <textarea
+                className="flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={shareSettings.message}
+                onChange={(e) => setShareSettings((prev) => ({ ...prev, message: e.target.value }))}
+                placeholder={DEFAULT_AIWC_SHARE_SETTINGS.message}
+              />
+              <p className="text-xs text-muted-foreground">The post link is appended automatically.</p>
+            </div>
+            <div className="space-y-1">
+              <Label>Link preview description</Label>
+              <Input
+                value={shareSettings.ogDescription}
+                onChange={(e) => setShareSettings((prev) => ({ ...prev, ogDescription: e.target.value }))}
+                placeholder={DEFAULT_AIWC_SHARE_SETTINGS.ogDescription}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Categories that use this message</Label>
+              <Input
+                value={shareSettings.categoryPattern}
+                onChange={(e) => setShareSettings((prev) => ({ ...prev, categoryPattern: e.target.value }))}
+                placeholder="aiwc, competition, idea competition"
+              />
+              <p className="text-xs text-muted-foreground">Comma-separated category slugs or labels.</p>
+            </div>
+            <Button onClick={saveShareSettings} disabled={shareSaving}>
+              {shareSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
+              Save share message
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Competitions. A stage is a competition, each tied to one category, and
           several categories can run theirs at the same time. */}
       <Card>

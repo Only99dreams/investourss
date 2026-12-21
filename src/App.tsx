@@ -34,10 +34,14 @@ import NotFound from "./pages/NotFound";
 import ResetPassword from "./pages/ResetPassword";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import ReferralCapture from "@/components/ReferralCapture";
+import { useAiwcShareSettings } from "@/hooks/useAiwcShareSettings";
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  useAiwcShareSettings();
+
+  return (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <CurrencyProvider>
@@ -81,6 +85,7 @@ const App = () => (
       </CurrencyProvider>
     </AuthProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;

@@ -113,7 +113,7 @@ const steps = [
 const BookmakerLanding = () => {
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const { pathname } = useLocation();
-  const { challengeVisible, partnerVisible } = useHomepageCtaVisibility();
+  const { challengeVisible, partnerVisible, challengeLink, partnerLink } = useHomepageCtaVisibility();
   const { currency } = useCurrency();
   const starterPrice = currency === "USD" ? CREDIT_PACK_USD_PRICES.starter : 2720;
 
@@ -167,7 +167,7 @@ const BookmakerLanding = () => {
                   variant="outline"
                   className="h-auto min-h-14 w-full whitespace-normal px-4 py-3 text-center text-base leading-snug sm:w-auto sm:px-6 sm:text-lg"
                 >
-                  <a href="https://competition.investours.app/" target="_blank" rel="noopener noreferrer">
+                  <a href={challengeLink} target={challengeLink.startsWith("http") ? "_blank" : undefined} rel={challengeLink.startsWith("http") ? "noopener noreferrer" : undefined}>
                     Creativity &amp; Enterprise Challenge
                   </a>
                 </Button>
@@ -179,7 +179,7 @@ const BookmakerLanding = () => {
                   variant="outline"
                   className="h-auto min-h-14 w-full whitespace-normal px-4 py-3 text-center text-base leading-snug sm:w-auto sm:px-6 sm:text-lg"
                 >
-                  <Link to="/ambassador">Enterprise Partners Program</Link>
+                  {partnerLink.startsWith("http") ? <a href={partnerLink} target="_blank" rel="noopener noreferrer">Enterprise Partners Program</a> : <Link to={partnerLink}>Enterprise Partners Program</Link>}
                 </Button>
               )}
               <Button

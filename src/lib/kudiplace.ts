@@ -84,6 +84,7 @@ export interface KudiProduct {
   product_file_size?: number | null;
   base_price_ngn: number;
   base_price_usd: number;
+  franchise_commission_rate?: number;
   is_published: boolean;
   created_at: string;
   updated_at?: string;
@@ -117,6 +118,7 @@ export interface FranchiseSubscription {
   expires_at: string | null;
   monthly_ad_allowance: number;
   ad_allowance_paid_through: string | null;
+  ad_allowance_cycles_paid?: number;
   referral_commission: number;
   reference: string | null;
   created_at: string;
