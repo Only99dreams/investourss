@@ -93,6 +93,8 @@ export function FHAPortfolioSection() {
   const [data, setData] = useState<FHAPortfolioData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [franchiseRows, setFranchiseRows] = useState<Array<{ plan: string; units: number; amount: number }>>([]);
+  const [franchiseTotal, setFranchiseTotal] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -102,6 +104,39 @@ export function FHAPortfolioSection() {
         const { data: result, error: rpcError } = await supabase.rpc("get_fha_portfolio");
         if (rpcError) throw rpcError;
         setData((result ?? null) as FHAPortfolioData | null);
+
+        // KudiPlace franchise affiliate earnings for this user.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const db: any = supabase;
+        const { data: commRows } = await db
+          .from("franchise_referral_commissions")
+          .select("amount, currency, franchise_subscription_id, franchise_subscriptions(plan_code, plan_name)")
+          .eq("referrer_id", user.id);
+        const byPlan = new Map<string, { units: Set<string>; amount: number }>();
+        let total = 0;
+        for (const row of (commRows ?? []) as Array<{
+          amount: number;
+          franchise_subscription_id: string | null;
+          franchise_subscriptions: { plan_code: string; plan_name: string } | null;
+        }>) {
+          const plan =
+            row.franchise_subscriptions?.plan_name ??
+            row.franchise_subscriptions?.plan_code ??
+            "Franchise";
+          const entry = byPlan.get(plan) ?? { units: new Set<string>(), amount: 0 };
+          if (row.franchise_subscription_id) entry.units.add(row.franchise_subscription_id);
+          entry.amount += Number(row.amount) || 0;
+          byPlan.set(plan, entry);
+          total += Number(row.amount) || 0;
+        }
+        setFranchiseRows(
+          Array.from(byPlan.entries()).map(([plan, v]) => ({
+            plan,
+            units: v.units.size || 0,
+            amount: v.amount,
+          })),
+        );
+        setFranchiseTotal(total);
       } catch (err) {
         console.error("Failed to load FHA portfolio:", err);
         setError("We could not load your FHA portfolio. Please try again later.");
@@ -273,6 +308,60 @@ export function FHAPortfolioSection() {
             <div>
               <p className="text-xl font-bold text-primary">{formatNaira(current_portfolio_value)}</p>
               <p className="text-xs text-muted-foreground">Current Portfolio Value</p>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {franchiseRows.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>KudiPlace Franchise Affiliate Earning Table</CardTitle>
+              <CardDescription>Unit sales and earnings from referred franchise purchases.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-2">Franchise plan</th>
+                      <th className="text-right py-2">Unit sales</th>
+                      <th className="text-right py-2">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {franchiseRows.map((row) => (
+                      <tr key={row.plan} className="border-b">
+                        <td className="py-2">{row.plan}</td>
+                        <td className="text-right py-2">{row.units}</td>
+                        <td className="text-right py-2">{formatNaira(row.amount)}</td>
+                      </tr>
+                    ))}
+                    <tr className="font-bold">
+                      <td className="py-2">Total</td>
+                      <td className="text-right py-2">{franchiseRows.reduce((s, r) => s + r.units, 0)}</td>
+                      <td className="text-right py-2">{formatNaira(franchiseTotal)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14 }}>
+        <Card className="bg-gradient-to-r from-primary/10 to-accent/10 border-primary/30">
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="w-11 h-11 rounded-full bg-primary/15 flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-primary">
+                {formatNaira((data?.current_portfolio_value ?? 0) + franchiseTotal)}
+              </p>
+              <p className="text-xs text-muted-foreground">Cumulative Total Earning (incl. franchise affiliates)</p>
             </div>
           </CardContent>
         </Card>

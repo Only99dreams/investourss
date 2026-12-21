@@ -30,6 +30,8 @@ export function ReferralsSection() {
   const [hasAmbassador, setHasAmbassador] = useState(false);
   const [followerEarnings, setFollowerEarnings] = useState<Record<string, number>>({});
   const [followerCount, setFollowerCount] = useState(0);
+  const [franchiseRows, setFranchiseRows] = useState<Array<{ plan: string; units: number; amount: number }>>([]);
+  const [franchiseTotal, setFranchiseTotal] = useState(0);
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const [regenerating, setRegenerating] = useState(false);
 
@@ -139,6 +141,39 @@ export function ReferralsSection() {
       // Fetch referred users (now called followers) with subscription/credit fields
       await fetchFollowers(user.id);
 
+      // KudiPlace franchise affiliate earnings for this referrer.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const db: any = supabase;
+      const { data: frcRows } = await db
+        .from("franchise_referral_commissions")
+        .select("amount, franchise_subscription_id, franchise_subscriptions(plan_code, plan_name)")
+        .eq("referrer_id", user.id);
+      const byPlan = new Map<string, { units: Set<string>; amount: number }>();
+      let fTotal = 0;
+      for (const row of (frcRows ?? []) as Array<{
+        amount: number;
+        franchise_subscription_id: string | null;
+        franchise_subscriptions: { plan_code: string; plan_name: string } | null;
+      }>) {
+        const plan =
+          row.franchise_subscriptions?.plan_name ??
+          row.franchise_subscriptions?.plan_code ??
+          "Franchise";
+        const entry = byPlan.get(plan) ?? { units: new Set<string>(), amount: 0 };
+        if (row.franchise_subscription_id) entry.units.add(row.franchise_subscription_id);
+        entry.amount += Number(row.amount) || 0;
+        byPlan.set(plan, entry);
+        fTotal += Number(row.amount) || 0;
+      }
+      setFranchiseRows(
+        Array.from(byPlan.entries()).map(([plan, v]) => ({
+          plan,
+          units: v.units.size || 0,
+          amount: v.amount,
+        })),
+      );
+      setFranchiseTotal(fTotal);
+
       // Fetch earnings breakdown from commissions (first_time / recurring / indirect)
       const { data: ambassador } = await supabase
         .from("ambassadors")
@@ -194,9 +229,10 @@ export function ReferralsSection() {
 
   const referredCount = followerCount;
 
-  const totalEarnings = hasAmbassador
-    ? earningsBreakdown.first_time + earningsBreakdown.recurring + earningsBreakdown.indirect
-    : (stats?.total_earnings || 0);
+  const totalEarnings =
+    (hasAmbassador
+      ? earningsBreakdown.first_time + earningsBreakdown.recurring + earningsBreakdown.indirect
+      : (stats?.total_earnings || 0)) + franchiseTotal;
 
   const now = Date.now();
   const activeSubscribers = followers.filter((f) =>
@@ -446,6 +482,49 @@ export function ReferralsSection() {
           </Card>
         </motion.div>
       </div>
+
+      {/* KudiPlace franchise affiliate commissions */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+        <Card>
+          <CardHeader>
+            <CardTitle>KudiPlace Franchise Affiliate Commissions</CardTitle>
+            <CardDescription>
+              Direct franchise affiliate ({Math.round(rates.franchiseAffiliateCommission * 100)}%) · Sub-affiliate ({Math.round(rates.franchiseSubAffiliateCommission * 100)}%). Earnings from referred franchise purchases add to your lifetime referral earnings.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {franchiseRows.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-2">Franchise plan</th>
+                      <th className="text-right py-2">Unit sales</th>
+                      <th className="text-right py-2">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {franchiseRows.map((row) => (
+                      <tr key={row.plan} className="border-b">
+                        <td className="py-2">{row.plan}</td>
+                        <td className="text-right py-2">{row.units}</td>
+                        <td className="text-right py-2">₦{row.amount.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                    <tr className="font-bold">
+                      <td className="py-2">Total</td>
+                      <td className="text-right py-2">{franchiseRows.reduce((s, r) => s + r.units, 0)}</td>
+                      <td className="text-right py-2">₦{franchiseTotal.toLocaleString()}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No franchise affiliate earnings yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
     </div>
   );
 }

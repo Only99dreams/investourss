@@ -213,6 +213,7 @@ const STEPS = [
   { title: "Outline", caption: "Review the structure" },
   { title: "Manuscript", caption: "Write and edit" },
   { title: "Design & export", caption: "Cover and PDF" },
+  { title: "Sell on KudiPlace", caption: "Publish and earn" },
 ];
 
 const COVER_STYLES = [
@@ -353,7 +354,7 @@ const Bookmaker = () => {
     outlineChapterCount > 0 && missingChapterCount === 0 && approvedChapters.length === chapters.length;
   const furthestStep = book
     ? hasChapters
-      ? 4
+      ? 5
       : book.status === "generating"
         ? 3
         : outline.chapters.length > 0
@@ -3599,9 +3600,9 @@ const Bookmaker = () => {
                   <div className="flex items-start gap-2">
                     <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <div>
-                      <p className="text-sm font-medium">Ready to publish?</p>
+                      <p className="text-sm font-medium">Finished publishing your book?</p>
                       <p className="text-xs text-muted-foreground">
-                        Publish your finished book on KudiPlace to sell it, or use the publishing tutorials for Amazon KDP, Selar or Gumroad.
+                        Sell it now on KudiPlace.
                       </p>
                     </div>
                   </div>
@@ -3620,6 +3621,32 @@ const Bookmaker = () => {
                 </CardContent>
               </Card>
             </div>
+          </motion.div>
+        ) : null}
+
+        {step === 5 && book ? (
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+            <Card className="border-border/60">
+              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2">
+                  <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div>
+                    <p className="text-sm font-medium">Finished publishing your book?</p>
+                    <p className="text-xs text-muted-foreground">Sell it now on KudiPlace.</p>
+                  </div>
+                </div>
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                  <Button asChild size="sm">
+                    <Link to={`/dashboard/my-store?publish=1&title=${encodeURIComponent(book.title || "")}`}>
+                      Publish to KudiPlace
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/bookmaker">Publishing guide</Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </motion.div>
         ) : null}
       </main>

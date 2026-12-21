@@ -148,7 +148,7 @@ const PARTNER_TIERS: PartnerTier[] = [
 ];
 
 const membershipRequirements = [
-  "Purchase the qualifying 3-Month Plan or higher plan at least once to activate your enrollment for mentorship depending on selected duration.",
+  "Purchase the qualifying 1-Month Plan (N38,250) or higher plan at least once to activate your enrollment for mentorship depending on selected duration.",
   "Complete the mentorship programme and get certified.",
   "Maintain active participation and any paid Investours plan to remain eligible for partner benefits and commissions.",
 ];
@@ -591,6 +591,33 @@ const EnterprisePartnersPage = () => {
               )}
             </CardContent>
           </Card>
+        </motion.section>
+
+        {/* Franchise plans */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+          className="mb-16"
+        >
+          <h2 className="text-2xl font-bold text-center text-foreground mb-2">
+            The Magic of Digital Products Franchise Plans on KudiPlace with 15% Commission
+          </h2>
+          <div className="max-w-3xl mx-auto space-y-3 mt-6">
+            <p className="flex items-start gap-3 text-sm text-muted-foreground">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">1</span>
+              <span><strong>Ebooks Franchise Plan</strong> gives 100% Promo access to 3-month Premium Mentorship, Priority Support, and automatic <strong>Bronze Partner</strong>.</span>
+            </p>
+            <p className="flex items-start gap-3 text-sm text-muted-foreground">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">2</span>
+              <span><strong>Audiobooks Franchise Plan</strong> gives 100% Promo access to 6-month Premium Mentorship, Priority Support, and automatic <strong>Silver Partner</strong>.</span>
+            </p>
+            <p className="flex items-start gap-3 text-sm text-muted-foreground">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">3</span>
+              <span><strong>Complete Franchise Plan</strong> gives 100% Promo access to 12-month Premium Mentorship, Priority Support, and automatic <strong>Gold Partner</strong>.</span>
+            </p>
+          </div>
         </motion.section>
 
         {/* Partners Chatroom Hub */}
