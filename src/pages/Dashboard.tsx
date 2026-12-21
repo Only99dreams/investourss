@@ -17,6 +17,9 @@ import { NotificationsSection } from "@/components/dashboard/sections/Notificati
 import { LeaderboardSection } from "@/components/dashboard/sections/LeaderboardSection";
 import { SavedPlansSection } from "@/components/dashboard/sections/SavedPlansSection";
 import { BookmakerHistorySection } from "@/components/dashboard/sections/BookmakerHistorySection";
+import { MyStoreSection } from "@/components/dashboard/sections/MyStoreSection";
+import { MarketplaceSection } from "@/components/dashboard/sections/MarketplaceSection";
+import { StoreAnalyticsSection } from "@/components/dashboard/sections/StoreAnalyticsSection";
 import { AuditorDashboard } from "@/pages/AuditorDashboard";
 import { CreditReadinessPage } from "@/pages/CreditReadinessPage";
 import AuditHistoryPage from "@/pages/AuditHistoryPage";
@@ -137,6 +140,24 @@ const Dashboard = () => {
             <>
               <DashboardHeader title="Bookmaker" onMenuClick={() => setSidebarOpen(true)} />
               <BookmakerHistorySection />
+            </>
+          } />
+          <Route path="/my-store" element={
+            <>
+              <DashboardHeader title="My Store" onMenuClick={() => setSidebarOpen(true)} />
+              <MyStoreSection />
+            </>
+          } />
+          <Route path="/marketplace" element={
+            <>
+              <DashboardHeader title="Marketplace" onMenuClick={() => setSidebarOpen(true)} />
+              <MarketplaceSection />
+            </>
+          } />
+          <Route path="/store-analytics" element={
+            <>
+              <DashboardHeader title="Store Analytics" onMenuClick={() => setSidebarOpen(true)} />
+              <StoreAnalyticsSection />
             </>
           } />
           <Route path="/ai-reports" element={

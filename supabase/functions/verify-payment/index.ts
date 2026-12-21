@@ -123,6 +123,33 @@ serve(async (req) => {
     return json({ ok: true, kind: "audit_pack" });
   }
 
+  if (paymentType === "marketplace") {
+    const { error } = await admin.rpc("activate_marketplace_order", {
+      p_user_id: callerId,
+      p_reference: reference,
+      p_amount_kobo: tx.amount,
+    });
+    if (error) {
+      console.error("verify-payment: marketplace activation failed", error);
+      return json({ error: error.message }, 500);
+    }
+    return json({ ok: true, kind: "marketplace" });
+  }
+
+  if (paymentType === "franchise") {
+    const { error } = await admin.rpc("activate_franchise_plan", {
+      p_user_id: callerId,
+      p_reference: reference,
+      p_amount_kobo: tx.amount,
+      p_currency: tx.currency,
+    });
+    if (error) {
+      console.error("verify-payment: franchise activation failed", error);
+      return json({ error: error.message }, 500);
+    }
+    return json({ ok: true, kind: "franchise" });
+  }
+
   if (paymentType !== "subscription") {
     return json({ error: "Unknown payment type." }, 400);
   }

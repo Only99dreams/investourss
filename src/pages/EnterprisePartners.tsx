@@ -53,9 +53,9 @@ const getHowItWorksSteps = (currency: Currency) => [
   {
     title: "Join the Enterprise Partners Program",
     description:
-      `Activate your membership once with the 3-Month Plan of ${formatPartnerAmount(
-        PLAN_PRICING.quarterly.ngn,
-        PLAN_PRICING.quarterly.usd,
+      `Activate your membership once with the 1-Month Plan of ${formatPartnerAmount(
+        PLAN_PRICING.monthly.ngn,
+        PLAN_PRICING.monthly.usd,
         currency,
       )} or a higher plan depending on choice duration, and gain access to the Enterprise Partner mentorship programme.`,
   },

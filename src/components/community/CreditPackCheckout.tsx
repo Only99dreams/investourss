@@ -17,6 +17,13 @@ import {
   toMinorUnits,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { PaymentMethodPicker } from "@/components/PaymentMethodPicker";
+import {
+  FLUTTERWAVE_PUBLIC_KEY,
+  openFlutterwaveCheckout,
+  verifyPaymentWithGateway,
+  type PaymentGateway,
+} from "@/lib/flutterwave";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
 
@@ -65,6 +72,7 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [activating, setActivating] = useState(false);
+  const [gateway, setGateway] = useState<PaymentGateway>("paystack");
   const [promoCode, setPromoCode] = useState("");
   const [promoLoading, setPromoLoading] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<{
@@ -183,17 +191,19 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
   }, []);
 
   const activate = useCallback(
-    async (reference: string, _amountKobo: number) => {
+    async (
+      reference: string,
+      _amountKobo: number,
+      chosenGateway: PaymentGateway = "paystack",
+      transactionId?: string,
+    ) => {
       if (!user) return;
       setActivating(true);
       try {
         // Activation is service-role only; the edge function verifies the
-        // charge with Paystack first, so a fabricated reference cannot mint
-        // free credits or free voting power.
-        const { error } = await supabase.functions.invoke("verify-payment", {
-          body: { reference },
-        });
-        if (error) throw new Error(error.message);
+        // charge with the chosen gateway, so a fabricated reference cannot
+        // mint free credits or free voting power.
+        await verifyPaymentWithGateway(chosenGateway, reference, transactionId);
 
         toast({
           title: "Credit pack activated",
@@ -278,33 +288,66 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
       const amount = result.amount ?? priceAfterPromo(packPrice(pack));
       const packName = result.pack_name ?? pack.name;
       // NGN adds VAT on top; USD is charged exactly as listed.
-      const amountMinor = toMinorUnits(checkoutTotal(amount, orderCurrency));
+      const totalWithVat = checkoutTotal(amount, orderCurrency);
+      const amountMinor = toMinorUnits(totalWithVat);
 
-      initializePayment({
-        config: {
-          reference,
-          amount: amountMinor,
-          // Repeated from the hook config: react-paystack types the per-call
-          // config as Omit<PaystackProps, "publicKey">, so email is required
-          // here even though the hook already has it.
+      if (gateway === "flutterwave") {
+        await openFlutterwaveCheckout({
+          publicKey: FLUTTERWAVE_PUBLIC_KEY ?? "",
+          txRef: reference,
+          amount: totalWithVat,
+          currency: orderCurrency,
           email: profile?.email ?? user?.email ?? "",
-          metadata: {
+          name: profile?.full_name ?? undefined,
+          phone: profile?.phone ?? undefined,
+          title: "Investours Credit Pack",
+          description: packName,
+          meta: {
             payment_type: "audit_pack",
             user_id: user.id,
             pack_name: packName,
             currency: orderCurrency,
-            custom_fields: [
-              { display_name: "Pack", variable_name: "pack_name", value: packName },
-              { display_name: "User ID", variable_name: "user_id", value: user.id },
-            ],
+            expected_amount: totalWithVat,
           },
-        },
-        onSuccess: (transaction: { reference?: string }) =>
-          void activate(transaction.reference ?? reference, amountMinor),
-        // react-paystack names the dismiss handler onClose, not onCancel.
-        onClose: () =>
-          toast({ title: "Payment cancelled", description: "You have not been charged." }),
-      });
+          onSuccess: (response) => {
+            void activate(
+              response.tx_ref ?? reference,
+              amountMinor,
+              "flutterwave",
+              response.transaction_id != null ? String(response.transaction_id) : undefined,
+            );
+          },
+          onClose: () =>
+            toast({ title: "Payment cancelled", description: "You have not been charged." }),
+        });
+      } else {
+        initializePayment({
+          config: {
+            reference,
+            amount: amountMinor,
+            // Repeated from the hook config: react-paystack types the per-call
+            // config as Omit<PaystackProps, "publicKey">, so email is required
+            // here even though the hook already has it.
+            email: profile?.email ?? user?.email ?? "",
+            metadata: {
+              payment_type: "audit_pack",
+              user_id: user.id,
+              pack_name: packName,
+              currency: orderCurrency,
+              expected_amount: totalWithVat,
+              custom_fields: [
+                { display_name: "Pack", variable_name: "pack_name", value: packName },
+                { display_name: "User ID", variable_name: "user_id", value: user.id },
+              ],
+            },
+          },
+          onSuccess: (transaction: { reference?: string }) =>
+            void activate(transaction.reference ?? reference, amountMinor, "paystack"),
+          // react-paystack names the dismiss handler onClose, not onCancel.
+          onClose: () =>
+            toast({ title: "Payment cancelled", description: "You have not been charged." }),
+        });
+      }
     } catch (err) {
       toast({
         title: "Could not start the purchase",
@@ -371,6 +414,14 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
             </Button>
           </div>
         )}
+      </div>
+
+      <div className="rounded-lg border border-border p-3">
+        <PaymentMethodPicker
+          value={gateway}
+          onChange={setGateway}
+          disabled={Boolean(purchasing) || activating}
+        />
       </div>
 
       {packs.length === 0 ? (
@@ -473,8 +524,8 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
 
       <p className="flex items-start gap-1.5 pt-1 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 w-3.5 h-3.5 shrink-0" />
-        Payment is handled by Paystack. Credits activate automatically, and your
-        voting power updates straight away.
+        Choose Paystack or Flutterwave at checkout. Credits activate automatically,
+        and your voting power updates straight away.
       </p>
 
       <Button variant="ghost" className="w-full" onClick={onCancel}>

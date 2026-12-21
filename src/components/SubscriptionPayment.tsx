@@ -21,6 +21,13 @@ import {
   type SubscriptionPlanKey,
 } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
+import { PaymentMethodPicker } from '@/components/PaymentMethodPicker';
+import {
+  FLUTTERWAVE_PUBLIC_KEY,
+  openFlutterwaveCheckout,
+  verifyPaymentWithGateway,
+  type PaymentGateway,
+} from '@/lib/flutterwave';
 
 interface SubscriptionPaymentProps {
   planType: 'monthly' | 'quarterly' | 'biennial' | 'annual' | 'b2b_quarterly';
@@ -66,6 +73,7 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [promoLoading, setPromoLoading] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [gateway, setGateway] = useState<PaymentGateway>('paystack');
 
   const currentPlan = SUBSCRIPTION_PLANS[planType];
 
@@ -168,18 +176,13 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
 
   // ── Activate subscription after payment ──────────────────────────────────
   const activateSubscription = useCallback(
-    async (reference: string) => {
+    async (reference: string, chosenGateway: PaymentGateway = 'paystack', transactionId?: string) => {
       if (!user) return;
       setActivating(true);
       try {
-        // Activation is service-role only; this edge function verifies the
-        // charge with Paystack before granting premium, so a fabricated
-        // reference cannot buy free access (or free voting power).
-        const { error } = await supabase.functions.invoke("verify-payment", {
-          body: { reference },
-        });
-
-        if (error) throw error;
+        // Activation is service-role only; the edge function verifies the
+        // charge with the chosen gateway before granting premium.
+        await verifyPaymentWithGateway(chosenGateway, reference, transactionId);
 
         await refreshProfile();
 
@@ -291,12 +294,56 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
     }
     initializePayment({
       onSuccess: (transaction: PaystackTransaction) => {
-        activateSubscription(transaction.reference ?? reference);
+        activateSubscription(transaction.reference ?? reference, 'paystack');
       },
       onClose: () => {
         toast({ title: 'Payment Cancelled', description: 'You closed the payment window.' });
       },
     });
+  };
+
+  const handlePayWithFlutterwave = async () => {
+    if (!user) {
+      toast({ title: 'Login Required', description: 'Please log in to continue.', variant: 'destructive' });
+      return;
+    }
+    try {
+      await openFlutterwaveCheckout({
+        publicKey: FLUTTERWAVE_PUBLIC_KEY ?? '',
+        txRef: reference,
+        amount: pricing.finalTotal,
+        currency,
+        email: profile?.email ?? user?.email ?? '',
+        name: profile?.full_name ?? undefined,
+        phone: profile?.phone ?? undefined,
+        title: 'Investours Subscription',
+        description: currentPlan.name,
+        meta: {
+          payment_type: 'subscription',
+          user_id: user.id,
+          plan_type: planType,
+          promo_code_id: appliedPromo?.promo_code_id ?? null,
+          currency,
+          expected_amount: pricing.finalTotal,
+        },
+        onSuccess: (response) => {
+          void activateSubscription(
+            response.tx_ref ?? reference,
+            'flutterwave',
+            response.transaction_id != null ? String(response.transaction_id) : undefined,
+          );
+        },
+        onClose: () => {
+          toast({ title: 'Payment Cancelled', description: 'You closed the payment window.' });
+        },
+      });
+    } catch (err) {
+      toast({
+        title: 'Could not open Flutterwave',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    }
   };
 
   return (
@@ -308,7 +355,7 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
             Upgrade to {currentPlan.name}
           </CardTitle>
           <CardDescription>
-            Secure payment powered by Paystack — cards, bank transfer, USSD & more.
+            Choose Paystack or Flutterwave — cards, bank transfer, USSD & mobile money.
           </CardDescription>
         </CardHeader>
 
@@ -440,15 +487,22 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
               </Button>
             </div>
           ) : (
-            /* ── Paystack payment button ── */
+            /* ── Gateway payment button ── */
             <div className="space-y-4">
               <h4 className="font-semibold">Pay Now</h4>
 
+              <PaymentMethodPicker value={gateway} onChange={setGateway} disabled={activating} />
+
               <Button
-                onClick={handlePayWithPaystack}
+                onClick={gateway === 'flutterwave' ? handlePayWithFlutterwave : handlePayWithPaystack}
                 disabled={activating}
                 size="lg"
-                className="w-full bg-[#0ba4db] hover:bg-[#0993c5] text-white font-semibold"
+                className={cn(
+                  'w-full text-white font-semibold',
+                  gateway === 'flutterwave'
+                    ? 'bg-[#f5a623] hover:bg-[#e0961f]'
+                    : 'bg-[#0ba4db] hover:bg-[#0993c5]',
+                )}
               >
                 {activating ? (
                   <>
@@ -458,7 +512,8 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5 mr-2" />
-                    Pay {formatMoney(pricing.finalTotal, currency)} with Paystack
+                    Pay {formatMoney(pricing.finalTotal, currency)} with{' '}
+                    {gateway === 'flutterwave' ? 'Flutterwave' : 'Paystack'}
                   </>
                 )}
               </Button>
@@ -469,15 +524,8 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
                 Your subscription activates instantly after payment.
               </p>
 
-              {/* Paystack trust badges */}
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <img
-                  src="https://website-v3-assets.s3.amazonaws.com/assets/img/hero/Paystack-mark-white-twitter.png"
-                  alt="Paystack"
-                  className="h-5 opacity-60"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
-                <span className="text-xs text-muted-foreground">Secured by Paystack</span>
+              <div className="flex items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
+                Secured by {gateway === 'flutterwave' ? 'Flutterwave' : 'Paystack'}
               </div>
             </div>
           )}

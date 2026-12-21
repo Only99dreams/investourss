@@ -75,6 +75,33 @@ serve(async (req) => {
     return new Response("OK", { status: 200 });
   }
 
+  if (paymentType === "marketplace") {
+    const { error } = await supabase.rpc("activate_marketplace_order", {
+      p_user_id: userId,
+      p_reference: reference,
+      p_amount_kobo: amount,
+    });
+    if (error) {
+      console.error("RPC error:", error);
+      return new Response("RPC failed", { status: 500 });
+    }
+    return new Response("OK", { status: 200 });
+  }
+
+  if (paymentType === "franchise") {
+    const { error } = await supabase.rpc("activate_franchise_plan", {
+      p_user_id: userId,
+      p_reference: reference,
+      p_amount_kobo: amount,
+      p_currency: currency,
+    });
+    if (error) {
+      console.error("RPC error:", error);
+      return new Response("RPC failed", { status: 500 });
+    }
+    return new Response("OK", { status: 200 });
+  }
+
   if (paymentType !== "subscription") {
     console.error("Unknown payment type", paymentType);
     return new Response("Unknown payment type", { status: 400 });

@@ -10,11 +10,15 @@ import {
   Loader2,
   Plus,
   Sparkles,
+  Store,
   Trash2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CoverPreview } from "@/components/bookmaker/CoverPreview";
@@ -40,6 +44,7 @@ import {
   resolveBookCoverUrl,
 } from "@/lib/bookmakerApi";
 import { openBookPrintPreview } from "@/lib/bookExport";
+import { publishProduct } from "@/lib/kudiplaceApi";
 
 export function BookmakerHistorySection() {
   const { user } = useAuth();
@@ -53,6 +58,10 @@ export function BookmakerHistorySection() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const [publishBook, setPublishBook] = useState<BookmakerBook | null>(null);
+  const [publishNgn, setPublishNgn] = useState("5000");
+  const [publishUsd, setPublishUsd] = useState("9.99");
+  const [publishing, setPublishing] = useState(false);
   const [purchaseView, setPurchaseView] = useState<"packs" | "subscribe" | null>(null);
   const operationsIncluded = Boolean(entitlement.operations_included);
 
@@ -101,6 +110,34 @@ export function BookmakerHistorySection() {
       });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handlePublishToKudiPlace = async () => {
+    if (!publishBook) return;
+    setPublishing(true);
+    try {
+      await publishProduct({
+        title: publishBook.title || "Untitled book",
+        description: publishBook.subtitle || publishBook.idea || "",
+        productType: (publishBook.audiobook?.chapters?.length ?? 0) > 0 ? "audiobook" : "ebook",
+        priceNgn: Number(publishNgn || 0),
+        priceUsd: Number(publishUsd || 0),
+        sourceBookId: publishBook.id,
+      });
+      toast({
+        title: "Published to KudiPlace",
+        description: "Your book is now in My Store and the general Marketplace.",
+      });
+      setPublishBook(null);
+    } catch (err) {
+      toast({
+        title: "Could not publish to KudiPlace",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -332,6 +369,17 @@ export function BookmakerHistorySection() {
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => setPublishBook(book)}
+                          disabled={!ready}
+                          className="gap-1.5"
+                          title={ready ? "Publish to KudiPlace Marketplace" : "Write the manuscript first"}
+                        >
+                          <Store className="h-3.5 w-3.5" />
+                          KudiPlace
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => void handleExport(book)}
                           disabled={!ready || exportingId === book.id}
                           className="gap-1.5"
@@ -399,6 +447,50 @@ export function BookmakerHistorySection() {
           </p>
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(publishBook)} onOpenChange={(open) => { if (!open) setPublishBook(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Publish to KudiPlace</DialogTitle>
+            <DialogDescription>
+              List “{publishBook?.title || "Untitled book"}” on KudiPlace. It will appear
+              in My Store and the general Marketplace with its own price.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="kp-price-ngn">Price in Naira (₦) *</Label>
+              <Input
+                id="kp-price-ngn"
+                type="number"
+                min="0"
+                value={publishNgn}
+                onChange={(e) => setPublishNgn(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="kp-price-usd">Price in Dollars ($)</Label>
+              <Input
+                id="kp-price-usd"
+                type="number"
+                min="0"
+                step="0.01"
+                value={publishUsd}
+                onChange={(e) => setPublishUsd(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPublishBook(null)} disabled={publishing}>
+              Cancel
+            </Button>
+            <Button onClick={handlePublishToKudiPlace} disabled={publishing}>
+              {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Publish
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <BookmakerPurchaseDialog
         open={purchaseOpen}

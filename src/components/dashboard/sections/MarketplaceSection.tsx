@@ -1,0 +1,289 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Crown, Loader2, Search, Store, Tag } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/useAuth";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { useToast } from "@/hooks/use-toast";
+import { ProductCard } from "@/components/kudiplace/ProductCard";
+import {
+  formatKudiMoney,
+  kudiPrice,
+  productBreakdown,
+  type KudiProduct,
+  type ProductType,
+} from "@/lib/kudiplace";
+import {
+  hasActivePremium,
+  hasMarketplaceAccess,
+  listMarketplaceProducts,
+  saveMarkup,
+} from "@/lib/kudiplaceApi";
+
+export function MarketplaceSection() {
+  const { user } = useAuth();
+  const { currency } = useCurrency();
+  const { toast } = useToast();
+  const type = currency === "USD" ? "USD" : "NGN";
+
+  const [loading, setLoading] = useState(true);
+  const [hasAccess, setHasAccess] = useState(false);
+  const [hasPremium, setHasPremium] = useState(false);
+  const [products, setProducts] = useState<KudiProduct[]>([]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<ProductType | "all">("all");
+  const [selected, setSelected] = useState<KudiProduct | null>(null);
+  const [priceNgn, setPriceNgn] = useState("");
+  const [priceUsd, setPriceUsd] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const access = await hasMarketplaceAccess(user.id);
+      setHasAccess(access);
+      if (!access) return;
+      const [premium, rows] = await Promise.all([
+        hasActivePremium(user.id),
+        listMarketplaceProducts({ type: filter, search }),
+      ]);
+      setHasPremium(premium);
+      setProducts(rows);
+    } catch (error) {
+      toast({
+        title: "Could not load the marketplace",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [user, filter, search, toast]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openMarkup = (product: KudiProduct) => {
+    const baseNgn = Number(product.base_price_ngn);
+    const baseUsd = Number(product.base_price_usd);
+    setSelected(product);
+    setPriceNgn(String(Math.ceil(baseNgn * 1.2)));
+    setPriceUsd(String(Math.round(baseUsd * 1.2 * 100) / 100));
+  };
+
+  const handleSave = async () => {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await saveMarkup(selected.id, Number(priceNgn), Number(priceUsd));
+      toast({
+        title: "Product added to My Store",
+        description: "The marked-up copy now sits in your personal store. The original price stays on the Marketplace.",
+      });
+      setSelected(null);
+    } catch (error) {
+      toast({
+        title: "Could not save markup",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading && products.length === 0) {
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="p-6">
+        <Card className="mx-auto max-w-xl text-center">
+          <CardHeader>
+            <Store className="mx-auto mb-2 h-10 w-10 text-primary" />
+            <CardTitle>Marketplace is for paid users</CardTitle>
+            <CardDescription>
+              Free users who have never paid do not have backend access to My Store or
+              the Marketplace. Choose any paid plan to open both storefronts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap justify-center gap-3">
+            <Button asChild>
+              <Link to="/subscribe">View Plans</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/kudiplace">Public Marketplace</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5 p-4 md:p-6">
+      <Card className={hasPremium ? "border-primary/20" : "border-amber-300/60 bg-amber-50/50 dark:bg-amber-950/20"}>
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+            <Store className="h-5 w-5 text-primary" /> General Market
+            {hasPremium ? (
+              <Badge variant="secondary" className="gap-1">
+                <Crown className="h-3 w-3" /> Markup unlocked
+              </Badge>
+            ) : (
+              <Badge variant="outline">Sharing only</Badge>
+            )}
+          </CardTitle>
+          <CardDescription>
+            Share any product with your referral ID and earn 20% affiliate commission.
+            {hasPremium
+              ? " With your active premium plan, you can set a higher price and add a marked-up copy to your own store."
+              : " An active premium plan is needed to mark up a product. You can still share existing products to earn commission."}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      <div className="flex flex-wrap gap-2">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search marketplace"
+            className="w-56 pl-8"
+          />
+        </div>
+        <Select value={filter} onValueChange={(v) => setFilter(v as ProductType | "all")}>
+          <SelectTrigger className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All types</SelectItem>
+            <SelectItem value="ebook">Ebooks</SelectItem>
+            <SelectItem value="audiobook">Audiobooks</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button asChild variant="outline">
+          <Link to="/dashboard/my-store">My Store</Link>
+        </Button>
+      </div>
+
+      {products.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            No products on the Marketplace yet.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {products.map((product) => {
+            const own = product.owner_id === user?.id;
+            return (
+              <div key={product.id} className="space-y-2">
+                <ProductCard product={product} showShare />
+                {own ? (
+                  <p className="text-center text-xs text-muted-foreground">Your product</p>
+                ) : hasPremium ? (
+                  <Button variant="outline" size="sm" className="w-full" onClick={() => openMarkup(product)}>
+                    <Tag className="mr-1.5 h-4 w-4" /> Markup &amp; Add to My Store
+                  </Button>
+                ) : (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Upgrade to an active premium plan to mark up products.
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Set your markup price</DialogTitle>
+            <DialogDescription>
+              A copy of this product moves to My Store at your price. The original
+              product and its price stay on the Marketplace. Your markup profit replaces
+              the 20% affiliate commission.
+            </DialogDescription>
+          </DialogHeader>
+          {selected ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="font-medium">{selected.title}</p>
+                <p className="mt-1 text-muted-foreground">
+                  Marketplace price: {formatKudiMoney(kudiPrice(selected, type), type)}
+                </p>
+                <p className="text-muted-foreground">
+                  Buyer pays (without markup):{" "}
+                  {formatKudiMoney(productBreakdown(kudiPrice(selected, type), type, "affiliate").final, type)}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="markup-ngn">Your price (₦) *</Label>
+                  <Input
+                    id="markup-ngn"
+                    type="number"
+                    min="0"
+                    value={priceNgn}
+                    onChange={(e) => setPriceNgn(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale: {formatKudiMoney(Math.max(0, Number(priceNgn || 0) - Number(selected.base_price_ngn)), "NGN")}
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="markup-usd">Your price ($) *</Label>
+                  <Input
+                    id="markup-usd"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={priceUsd}
+                    onChange={(e) => setPriceUsd(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale: {formatKudiMoney(Math.max(0, Number(priceUsd || 0) - Number(selected.base_price_usd)), "USD")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelected(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving || !priceNgn || !priceUsd}>
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save to My Store
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default MarketplaceSection;

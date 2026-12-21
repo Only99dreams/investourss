@@ -24,6 +24,8 @@ import AdminMailTab from "@/components/admin/tabs/AdminMailTab";
 import SupportTab from "@/components/admin/tabs/SupportTab";
 import AdvertisingTab from "@/components/admin/tabs/AdvertisingTab";
 import PromoCodesTab from "@/components/admin/tabs/PromoCodesTab";
+import MarketplaceAdminTab from "@/components/admin/tabs/MarketplaceAdminTab";
+import MarketplaceHistoryTab from "@/components/admin/tabs/MarketplaceHistoryTab";
 import BusinessPlanStatsTab from "@/components/admin/tabs/BusinessPlanStatsTab";
 import AuditPacksTab from "@/components/admin/tabs/AuditPacksTab";
 import FeaturedSolutionsTab from "@/components/admin/tabs/FeaturedSolutionsTab";
@@ -96,6 +98,8 @@ const AdminDashboard = () => {
             <Route path="audit-orders" element={<AuditOrdersTab />} />
             <Route path="audit-analytics" element={<AuditAnalyticsTab />} />
             <Route path="bookmaker-ai" element={<BookmakerAITab />} />
+            <Route path="marketplace" element={<MarketplaceAdminTab />} />
+            <Route path="marketplace-history" element={<MarketplaceHistoryTab />} />
             <Route path="promo-codes" element={<PromoCodesTab />} />
             <Route path="resources" element={<ResourcesTab />} />
             <Route path="messages" element={<MessagesTab />} />

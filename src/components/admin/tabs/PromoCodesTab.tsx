@@ -26,6 +26,7 @@ interface PromoCode {
   is_active: boolean;
   plan_type: string;
   applies_to: string;
+  franchise_plan?: string | null;
   credit_pack_id: string | null;
   created_by: string;
   created_at: string;
@@ -37,6 +38,24 @@ interface CreditPackOption {
   id: string;
   name: string;
 }
+
+interface PromoUseRow {
+  id: string;
+  promo_code_id: string | null;
+  user_id: string | null;
+  used_at: string | null;
+  discount_applied: number | null;
+  plan_type: string | null;
+  user_name?: string;
+  user_email?: string;
+}
+
+const FRANCHISE_PLAN_LABELS: Record<string, string> = {
+  all: 'Any franchise plan',
+  ebooks: 'Ebooks Franchise - N60,000',
+  audiobooks: 'Audiobooks Franchise - N180,000',
+  complete: 'Complete Franchise - N540,000',
+};
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -50,6 +69,8 @@ export default function PromoCodesTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [promoUses, setPromoUses] = useState<PromoUseRow[]>([]);
+  const [usageCode, setUsageCode] = useState<PromoCode | null>(null);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -60,6 +81,7 @@ export default function PromoCodesTab() {
     plan_type: 'annual',
     applies_to: 'subscription',
     credit_pack_id: 'all',
+    franchise_plan: 'all',
   });
 
   useEffect(() => {
@@ -106,6 +128,31 @@ export default function PromoCodesTab() {
       );
 
       setPromoCodes(codesWithCreators);
+
+      // Load every promo code use with the user details for reporting.
+      const { data: uses } = await supabase
+        .from('promo_code_uses')
+        .select('*')
+        .order('used_at', { ascending: false });
+      const useRows = (uses ?? []) as PromoUseRow[];
+      const userIds = Array.from(new Set(useRows.map((u) => u.user_id).filter(Boolean) as string[]));
+      const profileMap = new Map<string, { full_name: string | null; email: string | null }>();
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name, email')
+          .in('id', userIds);
+        for (const p of (profiles ?? []) as { id: string; full_name: string | null; email: string | null }[]) {
+          profileMap.set(p.id, { full_name: p.full_name, email: p.email });
+        }
+      }
+      setPromoUses(
+        useRows.map((u) => ({
+          ...u,
+          user_name: u.user_id ? profileMap.get(u.user_id)?.full_name ?? 'Unknown' : 'Unknown',
+          user_email: u.user_id ? profileMap.get(u.user_id)?.email ?? '' : '',
+        })),
+      );
     } catch (error: unknown) {
       toast({
         title: "Error",
@@ -158,8 +205,13 @@ export default function PromoCodesTab() {
           expires_at: expiryDate,
           // Credit-only codes are plan-agnostic. A restricted credit code
           // carries the chosen pack; NULL means every pack.
-          plan_type: formData.applies_to === 'credits' ? 'all' : formData.plan_type,
+          plan_type:
+            formData.applies_to === 'credits' || formData.applies_to === 'franchise'
+              ? 'all'
+              : formData.plan_type,
           applies_to: formData.applies_to,
+          franchise_plan:
+            formData.applies_to === 'franchise' ? formData.franchise_plan : 'all',
           credit_pack_id:
             formData.applies_to !== 'subscription' && formData.credit_pack_id !== 'all'
               ? formData.credit_pack_id
@@ -183,6 +235,7 @@ export default function PromoCodesTab() {
         plan_type: 'annual',
         applies_to: 'subscription',
         credit_pack_id: 'all',
+        franchise_plan: 'all',
       });
 
       fetchPromoCodes();
@@ -266,7 +319,7 @@ export default function PromoCodesTab() {
             <DialogHeader className="px-6 pb-4 pr-12 pt-6">
               <DialogTitle>Create New Promo Code</DialogTitle>
               <DialogDescription>
-                Generate a promotional code for subscription or platform credit discounts
+                Generate a promotional code for subscriptions, platform credits or franchise plans
               </DialogDescription>
             </DialogHeader>
 
@@ -334,9 +387,10 @@ export default function PromoCodesTab() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="subscription">Subscriptions</SelectItem>
-                    <SelectItem value="credits">Platform Credits</SelectItem>
-                    <SelectItem value="both">Subscriptions &amp; Credits</SelectItem>
-                  </SelectContent>
+                                          <SelectItem value="credits">Platform Credits</SelectItem>
+                      <SelectItem value="franchise">Franchise Plans</SelectItem>
+                      <SelectItem value="both">Subscriptions &amp; Credits</SelectItem>
+                    </SelectContent>
                 </Select>
               </div>
 
@@ -345,7 +399,7 @@ export default function PromoCodesTab() {
                 <Select
                   value={formData.plan_type}
                   onValueChange={(v) => setFormData({ ...formData, plan_type: v })}
-                  disabled={formData.applies_to === 'credits'}
+                  disabled={formData.applies_to === 'credits' || formData.applies_to === 'franchise'}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -362,11 +416,36 @@ export default function PromoCodesTab() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formData.applies_to === 'credits'
                     ? 'Credit codes are not tied to a subscription plan.'
-                    : 'Choose “Any plan” to make the code work on every subscription.'}
+                    : formData.applies_to === 'franchise'
+                      ? 'Franchise codes are not tied to a subscription plan.'
+                      : 'Choose “Any plan” to make the code work on every subscription.'}
                 </p>
               </div>
 
-              {formData.applies_to !== 'subscription' && (
+              {formData.applies_to === 'franchise' && (
+                <div>
+                  <Label htmlFor="franchise_plan">Franchise Plan</Label>
+                  <Select
+                    value={formData.franchise_plan}
+                    onValueChange={(v) => setFormData({ ...formData, franchise_plan: v })}
+                  >
+                    <SelectTrigger id="franchise_plan">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Any franchise plan</SelectItem>
+                      <SelectItem value="ebooks">Ebooks Franchise - N60,000</SelectItem>
+                      <SelectItem value="audiobooks">Audiobooks Franchise - N180,000</SelectItem>
+                      <SelectItem value="complete">Complete Franchise - N540,000</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Choose the exact franchise plan this code can discount, or apply it to any plan.
+                  </p>
+                </div>
+              )}
+
+              {formData.applies_to !== 'subscription' && formData.applies_to !== 'franchise' && (
                 <div>
                   <Label htmlFor="credit_pack_id">Credit Pack</Label>
                   <Select
@@ -417,8 +496,9 @@ export default function PromoCodesTab() {
         <Tag className="h-4 w-4" />
         <AlertDescription>
           Promo codes are single-use per account. Subscription codes apply to the
-          chosen plan, and credit codes can target one platform credit pack (or
-          any pack). They auto-expire based on the time set during creation.
+          chosen plan, credit codes can target one platform credit pack (or any
+          pack), and franchise codes can target one franchise plan (or any plan).
+          They auto-expire based on the time set during creation.
         </AlertDescription>
       </Alert>
 
@@ -470,16 +550,23 @@ export default function PromoCodesTab() {
                       <Badge variant="outline">
                         {code.applies_to === 'credits'
                           ? 'Platform Credits'
-                          : code.applies_to === 'both'
-                            ? 'Subscriptions & Credits'
-                            : 'Subscriptions'}
+                          : code.applies_to === 'franchise'
+                            ? 'Franchise Plans'
+                            : code.applies_to === 'both'
+                              ? 'Subscriptions & Credits'
+                              : 'Subscriptions'}
                       </Badge>
-                      {code.applies_to !== 'credits' && (
+                      {code.applies_to !== 'credits' && code.applies_to !== 'franchise' && (
                         <span className="ml-2 text-xs text-muted-foreground">
                           {code.plan_type === 'all' ? 'Any plan' : code.plan_type}
                         </span>
                       )}
-                      {code.applies_to !== 'subscription' && (
+                      {code.applies_to === 'franchise' && (
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {FRANCHISE_PLAN_LABELS[code.franchise_plan ?? 'all'] ?? 'Any franchise plan'}
+                        </span>
+                      )}
+                      {(code.applies_to === 'credits' || code.applies_to === 'both') && (
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {code.credit_pack_name ?? 'Any credit pack'}
                         </span>
@@ -501,13 +588,24 @@ export default function PromoCodesTab() {
                     </TableCell>
                     <TableCell>{code.creator_name}</TableCell>
                     <TableCell>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => togglePromoCodeStatus(code.id, code.is_active)}
-                      >
-                        {code.is_active ? <XCircle className="w-3 h-3" /> : <CheckCircle className="w-3 h-3" />}
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setUsageCode(code)}
+                          title="View users who used this code"
+                        >
+                          <Eye className="w-3 h-3 mr-1" />
+                          {promoUses.filter((u) => u.promo_code_id === code.id).length}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => togglePromoCodeStatus(code.id, code.is_active)}
+                        >
+                          {code.is_active ? <XCircle className="w-3 h-3" /> : <CheckCircle className="w-3 h-3" />}
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -517,6 +615,97 @@ export default function PromoCodesTab() {
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Promo Code Users</CardTitle>
+          <CardDescription>
+            Everyone who has used a promo code. Filter by code with the eye button in the table above.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {promoUses.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground">No promo code has been used yet.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>User</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Used For</TableHead>
+                    <TableHead>Discount</TableHead>
+                    <TableHead>Used At</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {promoUses
+                    .filter((u) => !usageCode || u.promo_code_id === usageCode.id)
+                    .map((use) => {
+                      const code = promoCodes.find((c) => c.id === use.promo_code_id);
+                      return (
+                        <TableRow key={use.id}>
+                          <TableCell className="font-mono">{code?.code ?? '—'}</TableCell>
+                          <TableCell>{use.user_name}</TableCell>
+                          <TableCell>{use.user_email}</TableCell>
+                          <TableCell>{use.plan_type ?? '—'}</TableCell>
+                          <TableCell>{use.discount_applied ?? 0}%</TableCell>
+                          <TableCell>{use.used_at ? new Date(use.used_at).toLocaleString() : '—'}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                </TableBody>
+              </Table>
+              {usageCode && (
+                <div className="mt-3 flex justify-end">
+                  <Button variant="outline" size="sm" onClick={() => setUsageCode(null)}>
+                    Show all codes
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={Boolean(usageCode)} onOpenChange={(open) => { if (!open) setUsageCode(null); }}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Users of {usageCode?.code}</DialogTitle>
+            <DialogDescription>{usageCode?.campaign_name}</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Used For</TableHead>
+                  <TableHead>Discount</TableHead>
+                  <TableHead>Used At</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {promoUses
+                  .filter((u) => u.promo_code_id === usageCode?.id)
+                  .map((use) => (
+                    <TableRow key={use.id}>
+                      <TableCell>{use.user_name}</TableCell>
+                      <TableCell>{use.user_email}</TableCell>
+                      <TableCell>{use.plan_type ?? '—'}</TableCell>
+                      <TableCell>{use.discount_applied ?? 0}%</TableCell>
+                      <TableCell>{use.used_at ? new Date(use.used_at).toLocaleString() : '—'}</TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+            {promoUses.filter((u) => u.promo_code_id === usageCode?.id).length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">No one has used this code yet.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

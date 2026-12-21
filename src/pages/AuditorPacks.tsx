@@ -27,6 +27,13 @@ import {
   toMinorUnits,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { PaymentMethodPicker } from "@/components/PaymentMethodPicker";
+import {
+  FLUTTERWAVE_PUBLIC_KEY,
+  openFlutterwaveCheckout,
+  verifyPaymentWithGateway,
+  type PaymentGateway,
+} from "@/lib/flutterwave";
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY as string;
 
@@ -87,6 +94,8 @@ const AuditorPacks = () => {
   const [access, setAccess] = useState<AuditAccess>(DEFAULT_ACCESS);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState<string | null>(null);
+  const [gateway, setGateway] = useState<PaymentGateway>("paystack");
+  const [pendingGateway, setPendingGateway] = useState<PaymentGateway>("paystack");
   const [activating, setActivating] = useState(false);
   const [activationFailed, setActivationFailed] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<PackOrder | null>(null);
@@ -192,7 +201,7 @@ const AuditorPacks = () => {
     loadData();
   }, [user, authLoading, navigate, loadData]);
 
-  // ── Paystack ───────────────────────────────────────────────────────────────
+  // ── Payment gateways ───────────────────────────────────────────────────────
   const paystackHookConfig = {
     publicKey: PAYSTACK_PUBLIC_KEY,
     email: profile?.email ?? user?.email ?? "",
@@ -200,7 +209,13 @@ const AuditorPacks = () => {
   };
   const initializePayment = usePaystackPayment(paystackHookConfig);
 
-  const openPaystack = (reference: string, amountMinor: number, packName: string) => {
+  const openPaystack = (
+    reference: string,
+    amountMinor: number,
+    packName: string,
+    orderCurrency: "NGN" | "USD",
+    amountMajor: number,
+  ) => {
     if (!user) {
       toast({ title: "Login Required", description: "Please log in to continue.", variant: "destructive" });
       return;
@@ -209,11 +224,13 @@ const AuditorPacks = () => {
       config: {
         reference,
         amount: amountMinor,
+        email: profile?.email ?? user?.email ?? "",
         metadata: {
           payment_type: "audit_pack",
           user_id: user.id,
           pack_name: packName,
-          currency,
+          currency: orderCurrency,
+          expected_amount: amountMajor,
           custom_fields: [
             { display_name: "Pack", variable_name: "pack_name", value: packName },
             { display_name: "User ID", variable_name: "user_id", value: user.id },
@@ -221,7 +238,7 @@ const AuditorPacks = () => {
         },
       },
       onSuccess: (transaction: PaystackTransaction) => {
-        activatePack(transaction.reference ?? reference, amountMinor);
+        activatePack(transaction.reference ?? reference, amountMinor, "paystack");
       },
       onClose: () => {
         toast({ title: "Payment Cancelled", description: "You closed the payment window. You can retry below." });
@@ -252,16 +269,18 @@ const AuditorPacks = () => {
     return false;
   };
 
-  const activatePack = async (reference: string, _amountKobo: number) => {
+  const activatePack = async (
+    reference: string,
+    _amountMinor: number,
+    chosenGateway: PaymentGateway = "paystack",
+    transactionId?: string,
+  ) => {
     if (!user) return;
     setActivating(true);
     try {
-      // Service-role only RPC is reached through this verified function, which
-      // confirms the charge with Paystack before granting credits.
-      const { error } = await supabase.functions.invoke("verify-payment", {
-        body: { reference },
-      });
-      if (error) throw new Error(error.message);
+      // Service-role only RPCs are reached through this verified function,
+      // which confirms the charge with the chosen gateway before granting credits.
+      await verifyPaymentWithGateway(chosenGateway, reference, transactionId);
 
       setActivationFailed(false);
       toast({ title: "Platform Credits Activated!", description: "Your platform credits have been added to your account." });
@@ -300,6 +319,56 @@ const AuditorPacks = () => {
       }
     } finally {
       setActivating(false);
+    }
+  };
+
+  const openGatewayCheckout = async (order: PackOrder, chosenGateway: PaymentGateway) => {
+    if (!user) {
+      toast({ title: "Login Required", description: "Please log in to continue.", variant: "destructive" });
+      return;
+    }
+    setPendingGateway(chosenGateway);
+    const amountMinor = toMinorUnits(order.amount);
+    if (chosenGateway === "flutterwave") {
+      try {
+        await openFlutterwaveCheckout({
+          publicKey: FLUTTERWAVE_PUBLIC_KEY ?? "",
+          txRef: order.reference,
+          amount: order.amount,
+          currency: order.currency,
+          email: profile?.email ?? user?.email ?? "",
+          name: profile?.full_name ?? undefined,
+          phone: profile?.phone ?? undefined,
+          title: "Investours Credit Pack",
+          description: order.pack_name,
+          meta: {
+            payment_type: "audit_pack",
+            user_id: user.id,
+            pack_name: order.pack_name,
+            currency: order.currency,
+            expected_amount: order.amount,
+          },
+          onSuccess: (response) => {
+            void activatePack(
+              response.tx_ref ?? order.reference,
+              amountMinor,
+              "flutterwave",
+              response.transaction_id != null ? String(response.transaction_id) : undefined,
+            );
+          },
+          onClose: () => {
+            toast({ title: "Payment Cancelled", description: "You closed the payment window. You can retry below." });
+          },
+        });
+      } catch (err) {
+        toast({
+          title: "Could not open Flutterwave",
+          description: err instanceof Error ? err.message : "Please try again.",
+          variant: "destructive",
+        });
+      }
+    } else {
+      openPaystack(order.reference, amountMinor, order.pack_name, order.currency, order.amount);
     }
   };
 
@@ -345,10 +414,9 @@ const AuditorPacks = () => {
       const amount = result.amount ?? priceAfterPromo(packPrice(pack));
       const vatAmount = orderCurrency === "NGN" ? roundMoney(amount * 0.075, "NGN") : 0;
       const totalWithVat = checkoutTotal(amount, orderCurrency);
-      const amountMinor = toMinorUnits(totalWithVat);
 
       setActivationFailed(false);
-      setPendingOrder({
+      const nextOrder: PackOrder = {
         id: result.order_id ?? "",
         pack_id: pack.id,
         pack_name: result.pack_name ?? pack.name,
@@ -362,9 +430,9 @@ const AuditorPacks = () => {
         reference,
         status: "pending",
         created_at: new Date().toISOString(),
-      });
-
-      openPaystack(reference, amountMinor, result.pack_name ?? pack.name);
+      };
+      setPendingOrder(nextOrder);
+      await openGatewayCheckout(nextOrder, gateway);
     } catch (err) {
       toast({
         title: "Error",
@@ -453,6 +521,14 @@ const AuditorPacks = () => {
               </Button>
             </div>
           )}
+        </div>
+
+        <div className="mx-auto mb-6 max-w-md rounded-lg border bg-card p-4">
+          <PaymentMethodPicker
+            value={gateway}
+            onChange={setGateway}
+            disabled={purchasing !== null || activating}
+          />
         </div>
 
         <div className="grid md:grid-cols-3 gap-6 mb-10">
@@ -554,7 +630,7 @@ const AuditorPacks = () => {
               <CardDescription>
                 Pay <strong>{formatMoney(pendingOrder.amount, pendingOrder.currency)}</strong>
                 {pendingOrder.currency === "NGN" ? " (incl. 7.5% VAT)" : ""} for {pendingOrder.pack_name} securely via
-                Paystack — your credits activate instantly.
+                Paystack or Flutterwave — your credits activate instantly.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -604,27 +680,29 @@ const AuditorPacks = () => {
                 </Button>
               </div>
 
+              <PaymentMethodPicker
+                value={gateway}
+                onChange={setGateway}
+                disabled={activating || purchasing !== null}
+              />
+
               <Button
                 onClick={() => {
                   if (activationFailed && pendingOrder.reference) {
                     const amountMinor = toMinorUnits(pendingOrder.amount);
-                    activatePack(pendingOrder.reference, amountMinor);
+                    void activatePack(pendingOrder.reference, amountMinor, pendingGateway);
                     return;
                   }
-                  const retryPack = packs.find((p) => p.id === pendingOrder.pack_id);
-                  if (retryPack) {
-                    handlePurchase(retryPack);
-                  } else {
-                    toast({
-                      title: "Pack Unavailable",
-                      description: "This pack is no longer available. Please pick another pack.",
-                      variant: "destructive",
-                    });
-                  }
+                  void openGatewayCheckout(pendingOrder, gateway);
                 }}
                 disabled={activating || purchasing !== null}
                 size="lg"
-                className="w-full bg-[#0ba4db] hover:bg-[#0993c5] text-white font-semibold"
+                className={cn(
+                  "w-full text-white font-semibold",
+                  gateway === "flutterwave"
+                    ? "bg-[#f5a623] hover:bg-[#e0961f]"
+                    : "bg-[#0ba4db] hover:bg-[#0993c5]",
+                )}
               >
                 {activating || purchasing !== null ? (
                   <>
@@ -639,7 +717,8 @@ const AuditorPacks = () => {
                 ) : (
                   <>
                     <CreditCard className="h-5 w-5 mr-2" />
-                    Pay {formatMoney(pendingOrder.amount, pendingOrder.currency)} with Paystack
+                    Pay {formatMoney(pendingOrder.amount, pendingOrder.currency)} with{" "}
+                    {gateway === "flutterwave" ? "Flutterwave" : "Paystack"}
                   </>
                 )}
               </Button>

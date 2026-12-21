@@ -7,7 +7,8 @@ import { isActiveSubscriber, planLabel as formatPlanLabel } from "@/lib/subscrip
 import { 
   User, Wallet, GraduationCap, TrendingUp, FileText, Users, 
   Settings, Bell, MessageSquare, AlertCircle, Share2, Trophy,
-  Target, LogOut, Shield, Umbrella, Award, ScanSearch, PieChart, History, ShieldCheck, BookOpen, BadgeCheck
+  Target, LogOut, Shield, Umbrella, Award, ScanSearch, PieChart, History, ShieldCheck, BookOpen, BadgeCheck,
+  Store, ShoppingBag, BarChart3
 } from "lucide-react";
 import investoursLogo from "@/assets/investours-logo.png";
 
@@ -17,6 +18,9 @@ const sidebarItems = [
   { icon: User, label: "Profile", path: "/dashboard/profile" },
   { icon: Bell, label: "Notifications", path: "/dashboard/notifications" },
   { icon: BookOpen, label: "Bookmaker", path: "/dashboard/bookmaker", subtitle: "My Ebooks" },
+  { icon: Store, label: "My Store", path: "/dashboard/my-store", subtitle: "Personal Storefront" },
+  { icon: ShoppingBag, label: "Marketplace", path: "/dashboard/marketplace", subtitle: "Share & Markup" },
+  { icon: BarChart3, label: "Store Analytics", path: "/dashboard/store-analytics", subtitle: "Listed, Sold, Revenue" },
   { icon: PieChart, label: "Portfolio", path: "/dashboard/fha-portfolio", subtitle: "Earnings & Rewards" },
   { icon: Wallet, label: "Wallets", path: "/dashboard/wallets" },
   { icon: Share2, label: "Followers", path: "/dashboard/followers" },

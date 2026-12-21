@@ -24,6 +24,10 @@ import FinancialTutor from "./pages/FinancialTutor";
 import BusinessPlanGenerator from "./pages/BusinessPlanGenerator";
 import Bookmaker from "./pages/Bookmaker";
 import BookmakerLanding from "./pages/BookmakerLanding";
+import KudiPlace from "./pages/KudiPlace";
+import KudiPlaceFranchise from "./pages/KudiPlaceFranchise";
+import KudiPlaceProduct from "./pages/KudiPlaceProduct";
+import KudiPlaceStore from "./pages/KudiPlaceStore";
 import Pricing from "./pages/Pricing";
 import SubscriptionPage from "./pages/SubscriptionPage";
 import NotFound from "./pages/NotFound";
@@ -63,6 +67,10 @@ const App = () => (
               <Route path="/business-plan" element={<BusinessPlanGenerator />} />
               <Route path="/bookmaker" element={<BookmakerLanding />} />
               <Route path="/bookmaker/create" element={<Bookmaker />} />
+              <Route path="/kudiplace" element={<KudiPlace />} />
+              <Route path="/kudiplace/franchise" element={<KudiPlaceFranchise />} />
+              <Route path="/kudiplace/product/:id" element={<KudiPlaceProduct />} />
+              <Route path="/kudiplace/store/:userId" element={<KudiPlaceStore />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/subscribe" element={<SubscriptionPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />

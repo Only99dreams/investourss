@@ -17,6 +17,16 @@ verify_jwt = false
 [functions."verify-payment"]
 verify_jwt = true
 
+# Flutterwave client verification requires the caller's JWT so the function
+# can confirm the transaction belongs to them.
+[functions."verify-flutterwave-payment"]
+verify_jwt = true
+
+# Flutterwave webhook is called by Flutterwave without a user JWT. The function
+# checks the verif-hash header and confirms the transaction with Flutterwave.
+[functions."flutterwave-webhook"]
+verify_jwt = false
+
 # Bookmaker AI ebook generation. The caller's JWT is required so every paid
 # operation can be reserved against the right account.
 [functions.bookmaker]

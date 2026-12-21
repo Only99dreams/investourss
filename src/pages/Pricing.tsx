@@ -17,6 +17,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePaystackPayment } from "react-paystack";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrency } from "@/contexts/CurrencyContext";
+import { PaymentMethodPicker } from "@/components/PaymentMethodPicker";
+import {
+  FLUTTERWAVE_PUBLIC_KEY,
+  openFlutterwaveCheckout,
+  verifyPaymentWithGateway,
+  type PaymentGateway,
+} from "@/lib/flutterwave";
 import {
   PLAN_PRICING,
   PROCESSING_FEE_NOTE,
@@ -63,6 +70,7 @@ const Pricing = () => {
   const [creditPacks, setCreditPacks] = useState<CreditPack[]>([]);
   const [packsLoading, setPacksLoading] = useState(true);
   const [b2bProcessing, setB2bProcessing] = useState(false);
+  const [gateway, setGateway] = useState<PaymentGateway>("paystack");
 
   // Carry the Bookmaker return target through the purchase flow so the member
   // lands back on the ebook they were writing once credits are active.
@@ -121,7 +129,25 @@ const Pricing = () => {
   };
   const initializePayment = usePaystackPayment(paystackHookConfig);
 
-  const handleB2BPayment = () => {
+  const activateB2B = async (
+    reference: string,
+    chosenGateway: PaymentGateway,
+    transactionId?: string,
+  ) => {
+    try {
+      // Activation is server-verified: the edge function confirms the charge
+      // with the chosen gateway and reads the plan from recorded metadata.
+      await verifyPaymentWithGateway(chosenGateway, reference, transactionId);
+      toast({ title: "B2B Subscription Activated!", description: "Your B2B plan is now active." });
+      if (bookmakerHref) navigate(bookmakerHref);
+    } catch (err) {
+      toast({ title: "Activation Pending", description: "Payment received. We're confirming automatically…", variant: "destructive" });
+    } finally {
+      setB2bProcessing(false);
+    }
+  };
+
+  const handleB2BPayment = async () => {
     if (!user) {
       toast({ title: "Login Required", description: "Please log in to continue.", variant: "destructive" });
       return;
@@ -131,37 +157,65 @@ const Pricing = () => {
     const amount = planPrice("b2b_quarterly");
     const total = checkoutTotal(amount, currency);
     const amountKobo = toMinorUnits(total);
+    const metadata = {
+      payment_type: "subscription",
+      user_id: user.id,
+      plan_type: "b2b_quarterly",
+      currency,
+      expected_amount: total,
+    };
+
+    if (gateway === "flutterwave") {
+      try {
+        await openFlutterwaveCheckout({
+          publicKey: FLUTTERWAVE_PUBLIC_KEY ?? "",
+          txRef: reference,
+          amount: total,
+          currency,
+          email: profile?.email ?? user?.email ?? "",
+          name: profile?.full_name ?? undefined,
+          phone: profile?.phone ?? undefined,
+          title: "Investours B2B Subscription",
+          description: "B2B Plan (12 months)",
+          meta: metadata,
+          onSuccess: (response) => {
+            void activateB2B(
+              response.tx_ref ?? reference,
+              "flutterwave",
+              response.transaction_id != null ? String(response.transaction_id) : undefined,
+            );
+          },
+          onClose: () => {
+            setB2bProcessing(false);
+            toast({ title: "Payment Cancelled", description: "You closed the payment window." });
+          },
+        });
+      } catch (err) {
+        setB2bProcessing(false);
+        toast({
+          title: "Could not open Flutterwave",
+          description: err instanceof Error ? err.message : "Please try again.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
 
     initializePayment({
       config: {
         reference,
         amount: amountKobo,
+        email: profile?.email ?? user?.email ?? "",
         metadata: {
-          payment_type: "subscription",
-          user_id: user.id,
-          plan_type: "b2b_quarterly",
-          currency,
+          ...metadata,
           custom_fields: [
             { display_name: "Plan", variable_name: "plan_type", value: "b2b_quarterly" },
             { display_name: "User ID", variable_name: "user_id", value: user.id },
           ],
         },
       },
-      onSuccess: async (transaction) => {
-        try {
-          // Activation is server-verified: the edge function confirms the
-          // charge with Paystack and reads the plan from the recorded metadata.
-          const { error } = await supabase.functions.invoke("verify-payment", {
-            body: { reference: transaction.reference ?? reference },
-          });
-          if (error) throw error;
-          toast({ title: "B2B Subscription Activated!", description: "Your B2B plan is now active." });
-          if (bookmakerHref) navigate(bookmakerHref);
-        } catch (err) {
-          toast({ title: "Activation Pending", description: "Payment received. We're confirming automatically…", variant: "destructive" });
-        } finally {
-          setB2bProcessing(false);
-        }
+      onSuccess: (transaction) => {
+        void activateB2B(transaction.reference ?? reference, "paystack");
       },
       onClose: () => {
         setB2bProcessing(false);
@@ -326,11 +380,17 @@ const Pricing = () => {
                           <div className="text-xs text-primary font-medium">Unlimited ebooks for your team</div>
                         </div>
                       </div>
+                      <PaymentMethodPicker
+                        value={gateway}
+                        onChange={setGateway}
+                        disabled={b2bProcessing}
+                        className="mb-3"
+                      />
                       <Button
                         variant="default"
                         className="w-full"
                         size="sm"
-                        onClick={handleB2BPayment}
+                        onClick={() => void handleB2BPayment()}
                         disabled={b2bProcessing}
                       >
                         {b2bProcessing ? (

@@ -83,6 +83,18 @@ const Header = () => {
               Bookmaker
             </Link>
             <Link
+              to="/kudiplace"
+              className="text-foreground/80 hover:text-primary transition-colors font-medium"
+            >
+              KudiPlace
+            </Link>
+            <Link
+              to="/kudiplace/franchise"
+              className="text-foreground/80 hover:text-primary transition-colors font-medium"
+            >
+              Franchise Pricing
+            </Link>
+            <Link
               to="/community"
               className="text-foreground/80 hover:text-primary transition-colors font-medium"
             >
@@ -274,8 +286,24 @@ const Header = () => {
               <BookOpen className="w-4 h-4" />
               Bookmaker
             </Link>
-            <Link 
-              to="/community" 
+                        <Link
+              to="/kudiplace"
+              className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors flex items-center gap-2"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <Globe className="w-4 h-4" />
+              KudiPlace Marketplace
+            </Link>
+            <Link
+              to="/kudiplace/franchise"
+              className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors flex items-center gap-2"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <Building2 className="w-4 h-4" />
+              Franchise Pricing
+            </Link>
+            <Link
+              to="/community"
               className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
