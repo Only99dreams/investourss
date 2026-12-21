@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, Crown, Loader2, Megaphone, Tag } from "lucide-react";
+import { Check, Crown, Loader2, Megaphone, ShieldCheck, Tag } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,8 @@ import { useToast } from "@/hooks/use-toast";
 import { verifyPaymentWithGateway, type PaymentGateway } from "@/lib/flutterwave";
 import {
   FRANCHISE_PLANS,
+  FRANCHISE_DIRECT_REFERRAL_RATE,
+  FRANCHISE_SUB_AFFILIATE_RATE,
   formatKudiMoney,
   franchiseAdAllowance,
   franchisePrice,
@@ -181,7 +183,7 @@ export function FranchisePlansSection() {
         <h2 className="text-2xl font-bold md:text-3xl">KudiPlace Franchise Plans</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
           No product to create? Choose a franchise plan. Your personal store automatically
-          carries marketplace products that match your plan, and you earn 30% commission on
+          carries marketplace products that match your plan, and you earn a 30% sales margin on
           every sale. Plans run for 12 months.
         </p>
       </div>
@@ -195,7 +197,7 @@ export function FranchisePlansSection() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2 text-lg">
                   {plan.name}
-                  <Badge variant="secondary">30% commission</Badge>
+                  <Badge variant="secondary">30% sales margin</Badge>
                 </CardTitle>
                 <CardDescription>{plan.includes}</CardDescription>
               </CardHeader>
@@ -203,16 +205,31 @@ export function FranchisePlansSection() {
                 <div>
                   <p className="text-3xl font-bold text-primary">{formatKudiMoney(planPrice, type)}</p>
                   <p className="text-xs text-muted-foreground">for 12 months</p>
+                  {type === "NGN" ? (
+                    <p className="mt-1 text-xs text-muted-foreground">+ 7.5% VAT at checkout</p>
+                  ) : null}
                 </div>
                 <ul className="space-y-2 text-sm">
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>{plan.includes}</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>30% sales margin on sales</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <span>
-                      {plan.code === "complete"
-                        ? "All ebooks and audiobooks in your store"
-                        : plan.code === "ebooks"
-                          ? "All ebooks in your store"
-                          : "All audiobooks in your store"}
+                      Direct affiliate commission (10%):{" "}
+                      {formatKudiMoney(planPrice * FRANCHISE_DIRECT_REFERRAL_RATE, type)}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>
+                      Sub-affiliate commission (5%):{" "}
+                      {formatKudiMoney(planPrice * FRANCHISE_SUB_AFFILIATE_RATE, type)}
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -221,10 +238,12 @@ export function FranchisePlansSection() {
                       {formatKudiMoney(allowance, type)} monthly ad allowance for 12 months
                     </span>
                   </li>
-                  <li className="flex items-start gap-2">
-                    <Tag className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span>15% referral commission when you refer a franchisee</span>
-                  </li>
+                  {plan.code === "complete" ? (
+                    <li className="flex items-start gap-2">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>Eligible for 60% Special Protection (Terms &amp; Conditions apply)</span>
+                    </li>
+                  ) : null}
                 </ul>
                 <Button className="mt-auto w-full" onClick={() => openPlan(plan)}>
                   Get {plan.name}

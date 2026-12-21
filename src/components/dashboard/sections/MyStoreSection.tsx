@@ -64,7 +64,7 @@ import {
 
 export function MyStoreSection() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const { currency } = useCurrency();
   const { toast } = useToast();
   const type = currency === "USD" ? "USD" : "NGN";
@@ -142,14 +142,14 @@ export function MyStoreSection() {
       setFranchise(franchiseRow);
       setAnalytics(stats);
 
-      if (franchiseRow) {
-        const plan = franchisePlan(franchiseRow.plan_code);
+      if (franchiseRow || isAdmin) {
+        const plan = franchiseRow ? franchisePlan(franchiseRow.plan_code) : null;
         const market = await listMarketplaceProducts();
         setFranchiseProducts(
           market.filter(
             (p) =>
               p.owner_id !== user.id &&
-              (!plan || plan.productTypes.includes(p.product_type)),
+              (isAdmin || !plan || plan.productTypes.includes(p.product_type)),
           ),
         );
       } else {
@@ -164,7 +164,7 @@ export function MyStoreSection() {
     } finally {
       setLoading(false);
     }
-  }, [user, toast]);
+  }, [user, toast, isAdmin]);
 
   useEffect(() => {
     void load();
@@ -450,21 +450,30 @@ export function MyStoreSection() {
         </Card>
       </div>
 
-      {franchise ? (
+      {franchise || isAdmin ? (
         <Card className="border-primary/30 bg-primary/5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Crown className="h-5 w-5 text-primary" /> Franchise Store — {franchise.plan_name}
-              <Badge variant="secondary">30% commission</Badge>
+              <Crown className="h-5 w-5 text-primary" /> Franchise Store —{" "}
+              {franchise?.plan_name ?? "Admin access"}
+              <Badge variant="secondary">
+                {franchise ? "30% commission" : "Full catalogue access"}
+              </Badge>
             </CardTitle>
             <CardDescription>
-              Active until{" "}
-              {franchise.expires_at ? new Date(franchise.expires_at).toLocaleDateString() : "—"}.
-              Your store automatically carries matching marketplace products.
+              {franchise
+                ? `Active until ${
+                    franchise.expires_at
+                      ? new Date(franchise.expires_at).toLocaleDateString()
+                      : "—"
+                  }. Your store automatically carries matching marketplace products.`
+                : "Admin access includes all franchise catalogue types and education benefits. It does not create a franchise subscription or ad allowance."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {(() => {
+            {franchise ? (
+              <>
+                {(() => {
               const startedAt = new Date(franchise.starts_at ?? franchise.created_at);
               const now = nowTick;
               const totalCycles = 12;
@@ -502,30 +511,34 @@ export function MyStoreSection() {
                   </div>
                 </div>
               );
-            })()}
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span className="flex items-center gap-1.5">
-                <Megaphone className="h-4 w-4 text-primary" />
-                Monthly ad allowance:{" "}
-                <strong>
-                  {formatKudiMoney(
-                    franchise.monthly_ad_allowance ||
-                      (plan ? franchiseAdAllowance(plan, franchise.currency) : 0),
-                    franchise.currency,
-                  )}
-                </strong>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <BadgeCheck className="h-4 w-4 text-primary" />
-                Paid through:{" "}
-                {franchise.ad_allowance_paid_through
-                  ? new Date(franchise.ad_allowance_paid_through).toLocaleDateString()
-                  : "Not paid yet"}
-              </span>
-            </div>
+                })()}
+                <div className="flex flex-wrap gap-4 text-sm">
+                  <span className="flex items-center gap-1.5">
+                    <Megaphone className="h-4 w-4 text-primary" />
+                    Monthly ad allowance:{" "}
+                    <strong>
+                      {formatKudiMoney(
+                        franchise.monthly_ad_allowance ||
+                          (plan ? franchiseAdAllowance(plan, franchise.currency) : 0),
+                        franchise.currency,
+                      )}
+                    </strong>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <BadgeCheck className="h-4 w-4 text-primary" />
+                    Paid through:{" "}
+                    {franchise.ad_allowance_paid_through
+                      ? new Date(franchise.ad_allowance_paid_through).toLocaleDateString()
+                      : "Not paid yet"}
+                  </span>
+                </div>
+              </>
+            ) : null}
             {franchiseProducts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No marketplace products match your franchise plan yet.
+                {isAdmin
+                  ? "No marketplace products are published yet."
+                  : "No marketplace products match your franchise plan yet."}
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -561,7 +574,7 @@ export function MyStoreSection() {
                 key={product.id}
                 product={product}
                 showOwner={false}
-                onEditListing={franchiseActive ? () => openProductEditor(product) : undefined}
+                onEditListing={franchiseActive || isAdmin ? () => openProductEditor(product) : undefined}
                 onDeleteListing={() => setDeletingProduct(product)}
               />
             ))}
@@ -718,8 +731,8 @@ export function MyStoreSection() {
           <DialogHeader>
             <DialogTitle>Edit franchise listing</DialogTitle>
             <DialogDescription>
-              Active franchisees can adjust their own product prices and set a product commission.
-              Expired franchises use the standard 20% affiliate commission.
+              Active franchisees and administrators can adjust their own product prices and set a
+              product commission. Expired franchises use the standard 20% affiliate commission.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

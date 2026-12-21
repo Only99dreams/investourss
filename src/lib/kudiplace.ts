@@ -12,7 +12,8 @@ export const PLATFORM_RATE = 0.2;
 export const AFFILIATE_RATE = 0.2;
 export const FRANCHISE_COMMISSION_RATE = 0.3;
 export const VAT_RATE = 0.075;
-export const FRANCHISE_REFERRAL_RATE = 0.15;
+export const FRANCHISE_DIRECT_REFERRAL_RATE = 0.1;
+export const FRANCHISE_SUB_AFFILIATE_RATE = 0.05;
 export const AD_ALLOWANCE_RATE = 0.4;
 
 export interface FranchisePlan {
@@ -30,31 +31,31 @@ export const FRANCHISE_PLANS: FranchisePlan[] = [
   {
     code: "ebooks",
     name: "Ebooks Franchise",
-    ngn: 60000,
+    ngn: 195000,
     usd: 99,
-    adAllowanceNgn: 2000,
+    adAllowanceNgn: 6500,
     adAllowanceUsd: 3.3,
-    includes: "All ebooks in your personal store. Earn 30% on every sale.",
+    includes: "Ebooks catalogue only.",
     productTypes: ["ebook"],
   },
   {
     code: "audiobooks",
     name: "Audiobooks Franchise",
-    ngn: 180000,
+    ngn: 585000,
     usd: 299,
-    adAllowanceNgn: 6000,
+    adAllowanceNgn: 19500,
     adAllowanceUsd: 9.97,
-    includes: "All audiobooks in your personal store. Earn 30% on every sale.",
+    includes: "Audiobooks catalogue only.",
     productTypes: ["audiobook"],
   },
   {
     code: "complete",
     name: "Complete Franchise",
-    ngn: 540000,
+    ngn: 1755000,
     usd: 899,
-    adAllowanceNgn: 18000,
+    adAllowanceNgn: 58500,
     adAllowanceUsd: 29.97,
-    includes: "All ebooks and audiobooks in your personal store. Earn 30% on every sale.",
+    includes: "Full catalogue: ebooks and audiobooks.",
     productTypes: ["ebook", "audiobook"],
   },
 ];

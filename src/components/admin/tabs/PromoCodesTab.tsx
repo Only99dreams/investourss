@@ -52,9 +52,9 @@ interface PromoUseRow {
 
 const FRANCHISE_PLAN_LABELS: Record<string, string> = {
   all: 'Any franchise plan',
-  ebooks: 'Ebooks Franchise - N60,000',
-  audiobooks: 'Audiobooks Franchise - N180,000',
-  complete: 'Complete Franchise - N540,000',
+  ebooks: 'Ebooks Franchise - N195,000',
+  audiobooks: 'Audiobooks Franchise - N585,000',
+  complete: 'Complete Franchise - N1,755,000',
 };
 
 const errorMessage = (error: unknown, fallback: string) =>
@@ -434,9 +434,9 @@ export default function PromoCodesTab() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Any franchise plan</SelectItem>
-                      <SelectItem value="ebooks">Ebooks Franchise - N60,000</SelectItem>
-                      <SelectItem value="audiobooks">Audiobooks Franchise - N180,000</SelectItem>
-                      <SelectItem value="complete">Complete Franchise - N540,000</SelectItem>
+                      <SelectItem value="ebooks">Ebooks Franchise - N195,000</SelectItem>
+                      <SelectItem value="audiobooks">Audiobooks Franchise - N585,000</SelectItem>
+                      <SelectItem value="complete">Complete Franchise - N1,755,000</SelectItem>
                     </SelectContent>
                   </Select>
                   <p className="mt-1 text-xs text-muted-foreground">

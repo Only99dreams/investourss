@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { usePaystackPayment } from 'react-paystack';
+import { useTrackedPaystackPayment } from '@/hooks/useTrackedPaystackPayment';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -285,7 +285,7 @@ export const SubscriptionPayment: React.FC<SubscriptionPaymentProps> = ({
     },
   };
 
-  const initializePayment = usePaystackPayment(paystackConfig);
+  const initializePayment = useTrackedPaystackPayment(paystackConfig);
 
   const handlePayWithPaystack = () => {
     if (!user) {

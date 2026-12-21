@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePaystackPayment } from "react-paystack";
+import { useTrackedPaystackPayment } from "@/hooks/useTrackedPaystackPayment";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -57,7 +57,7 @@ export function PaystackPayButton({
     expected_amount: amountMajor,
   };
 
-  const initializePayment = usePaystackPayment({
+  const initializePayment = useTrackedPaystackPayment({
     reference,
     email,
     amount: Math.max(1, Math.round(amountKobo)),

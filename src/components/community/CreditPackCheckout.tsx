@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { usePaystackPayment } from "react-paystack";
+import { useTrackedPaystackPayment } from "@/hooks/useTrackedPaystackPayment";
 import { CheckCircle2, Coins, Loader2, ShieldCheck, Tag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -243,7 +243,7 @@ export function CreditPackCheckout({ onPurchased, onCancel }: CreditPackCheckout
     email: profile?.email ?? user?.email ?? "",
     currency,
   };
-  const initializePayment = usePaystackPayment(paystackConfig);
+  const initializePayment = useTrackedPaystackPayment(paystackConfig);
 
   const packPrice = (pack: CreditPack) => creditPackPrice(pack, currency);
 

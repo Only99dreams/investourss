@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { beginPaymentOverlay } from "@/lib/paymentOverlay";
 
 export type PaymentGateway = "paystack" | "flutterwave";
 
@@ -88,31 +89,39 @@ export async function openFlutterwaveCheckout(options: FlutterwaveCheckoutOption
   const cleanMeta = Object.fromEntries(
     Object.entries(options.meta ?? {}).filter(([, value]) => value !== null && value !== undefined),
   );
-  window.FlutterwaveCheckout({
-    public_key: options.publicKey,
-    tx_ref: options.txRef,
-    amount: Number(options.amount),
-    currency: options.currency,
-    customer: {
-      email: options.email,
-      ...(options.name ? { name: options.name } : {}),
-      ...(options.phone ? { phone_number: options.phone } : {}),
-    },
-    customizations: {
-      title: options.title ?? "Investours",
-      description: options.description ?? "Secure payment",
-    },
-    meta: cleanMeta,
-    callback: (response: FlutterwaveResponse) => {
-      completed = true;
-      options.onSuccess(response);
-    },
-    onclose: () => {
-      // Flutterwave may fire onclose after a successful callback; do not
-      // show a "cancelled" message in that case.
-      if (!completed) options.onClose?.();
-    },
-  });
+  const closePaymentOverlay = beginPaymentOverlay();
+  try {
+    window.FlutterwaveCheckout({
+      public_key: options.publicKey,
+      tx_ref: options.txRef,
+      amount: Number(options.amount),
+      currency: options.currency,
+      customer: {
+        email: options.email,
+        ...(options.name ? { name: options.name } : {}),
+        ...(options.phone ? { phone_number: options.phone } : {}),
+      },
+      customizations: {
+        title: options.title ?? "Investours",
+        description: options.description ?? "Secure payment",
+      },
+      meta: cleanMeta,
+      callback: (response: FlutterwaveResponse) => {
+        completed = true;
+        closePaymentOverlay();
+        options.onSuccess(response);
+      },
+      onclose: () => {
+        closePaymentOverlay();
+        // Flutterwave may fire onclose after a successful callback; do not
+        // show a "cancelled" message in that case.
+        if (!completed) options.onClose?.();
+      },
+    });
+  } catch (error) {
+    closePaymentOverlay();
+    throw error;
+  }
 }
 
 /**

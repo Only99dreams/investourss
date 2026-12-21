@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { Footer } from "@/components/ui/Footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { usePaystackPayment } from "react-paystack";
+import { useTrackedPaystackPayment } from "@/hooks/useTrackedPaystackPayment";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { PaymentMethodPicker } from "@/components/PaymentMethodPicker";
@@ -127,7 +127,7 @@ const Pricing = () => {
     email: profile?.email ?? user?.email ?? "",
     currency,
   };
-  const initializePayment = usePaystackPayment(paystackHookConfig);
+  const initializePayment = useTrackedPaystackPayment(paystackHookConfig);
 
   const activateB2B = async (
     reference: string,

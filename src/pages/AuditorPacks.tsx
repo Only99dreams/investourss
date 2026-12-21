@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { usePaystackPayment } from "react-paystack";
+import { useTrackedPaystackPayment } from "@/hooks/useTrackedPaystackPayment";
 import {
   CreditCard, Check, ArrowRight, Loader2, Coins, Clock, Info, Sparkles, Banknote, Copy, CheckCircle2, RefreshCw, Tag, X,
 } from "lucide-react";
@@ -207,7 +207,7 @@ const AuditorPacks = () => {
     email: profile?.email ?? user?.email ?? "",
     currency,
   };
-  const initializePayment = usePaystackPayment(paystackHookConfig);
+  const initializePayment = useTrackedPaystackPayment(paystackHookConfig);
 
   const openPaystack = (
     reference: string,

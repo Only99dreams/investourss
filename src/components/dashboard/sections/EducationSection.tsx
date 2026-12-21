@@ -193,6 +193,8 @@ export function EducationSection() {
   const progressPercent = totalModules > 0 ? (completedCount / totalModules) * 100 : 0;
 
   const isModuleLocked = (module: Module) => {
+    if (isAdmin) return false;
+
     // A lapsed plan keeps `subscription_type` in the profile, so access is
     // checked against the live plan rather than the stored label.
     const franchiseActive = Boolean(

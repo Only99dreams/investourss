@@ -7,6 +7,7 @@ import {
   Check,
   Coins,
   GraduationCap,
+  MessageSquare,
   Shield,
   TrendingUp,
   Users,
@@ -288,7 +289,10 @@ const EnterprisePartnersPage = () => {
               {!user && <ArrowRight className="w-5 h-5 ml-2" />}
             </Button>
             <Button asChild size="lg" variant="outline" className="w-full sm:w-auto sm:px-8">
-              <Link to="/bookmaker">Explore BookMaker AI</Link>
+              <Link to="/fha-chatroom">
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Partner Chatroom
+              </Link>
             </Button>
           </div>
         </motion.section>

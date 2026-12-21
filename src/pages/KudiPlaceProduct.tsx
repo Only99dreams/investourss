@@ -54,7 +54,7 @@ const KudiPlaceProduct = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, isAdmin } = useAuth();
   const { currency } = useCurrency();
   const { toast } = useToast();
   const type = currency === "USD" ? "USD" : "NGN";
@@ -103,7 +103,7 @@ const KudiPlaceProduct = () => {
       setHasFileAccess(false);
       return;
     }
-    if (product.owner_id === user.id) {
+    if (isAdmin || product.owner_id === user.id) {
       setHasFileAccess(true);
       return;
     }
@@ -118,7 +118,7 @@ const KudiPlaceProduct = () => {
     return () => {
       cancelled = true;
     };
-  }, [product, user]);
+  }, [product, user, isAdmin]);
 
   if (loading) {
     return (
@@ -356,7 +356,7 @@ const KudiPlaceProduct = () => {
               </Card>
             ) : null}
 
-            {paid ? null : ownProduct ? (
+            {paid || isAdmin ? null : ownProduct ? (
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
                   <span>This is your product.</span>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Menu, X, User, LogOut, Settings, LayoutDashboard, ChevronDown, Shield, Building, Building2, MessageSquare, BookOpen, Globe } from "lucide-react";
+import { Menu, X, User, LogOut, Settings, LayoutDashboard, ChevronDown, Shield, Building, Building2, BookOpen, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -89,12 +89,6 @@ const Header = () => {
               KudiPlace
             </Link>
             <Link
-              to="/kudiplace/franchise"
-              className="text-foreground/80 hover:text-primary transition-colors font-medium"
-            >
-              Franchise Pricing
-            </Link>
-            <Link
               to="/community"
               className="text-foreground/80 hover:text-primary transition-colors font-medium"
             >
@@ -105,12 +99,6 @@ const Header = () => {
               className="text-foreground/80 hover:text-primary transition-colors font-medium"
             >
               Enterprise Partners
-            </Link>
-            <Link
-              to="/fha-chatroom"
-              className="text-foreground/80 hover:text-primary transition-colors font-medium"
-            >
-              Partners Chatroom
             </Link>
             <Link
               to="/pricing"
@@ -295,14 +283,6 @@ const Header = () => {
               KudiPlace Marketplace
             </Link>
             <Link
-              to="/kudiplace/franchise"
-              className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors flex items-center gap-2"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <Building2 className="w-4 h-4" />
-              Franchise Pricing
-            </Link>
-            <Link
               to="/community"
               className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors"
               onClick={() => setIsMenuOpen(false)}
@@ -316,14 +296,6 @@ const Header = () => {
             >
               <Building2 className="w-4 h-4" />
               Enterprise Partners
-            </Link>
-            <Link
-              to="/fha-chatroom"
-              className="py-2 px-4 rounded-lg text-foreground hover:bg-secondary transition-colors flex items-center gap-2"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <MessageSquare className="w-4 h-4" />
-              Partners Chatroom
             </Link>
             <Link 
               to="/pricing" 
