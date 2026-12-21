@@ -25,12 +25,14 @@ import { CoverPreview } from "@/components/bookmaker/CoverPreview";
 import { BookmakerPurchaseDialog } from "@/components/bookmaker/BookmakerPurchaseDialog";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { CREDIT_PACK_USD_PRICES, formatMoney } from "@/lib/pricing";
+import { buildBookDocument } from "@/lib/bookExport";
 import {
   DEFAULT_ENTITLEMENT,
   type BookmakerBook,
   type BookmakerEntitlement,
   audienceLabel,
   bookWordCount,
+  coverPalette,
   formatBookDate,
   lengthLabel,
   purposeLabel,
@@ -44,7 +46,7 @@ import {
   resolveBookCoverUrl,
 } from "@/lib/bookmakerApi";
 import { openBookPrintPreview } from "@/lib/bookExport";
-import { publishProduct } from "@/lib/kudiplaceApi";
+import { publishProduct, uploadKudiCover, uploadKudiProductFile } from "@/lib/kudiplaceApi";
 
 export function BookmakerHistorySection() {
   const { user } = useAuth();
@@ -114,16 +116,95 @@ export function BookmakerHistorySection() {
   };
 
   const handlePublishToKudiPlace = async () => {
-    if (!publishBook) return;
+    if (!publishBook || !user) return;
     setPublishing(true);
     try {
+      let coverUrl: string | null = null;
+      try {
+        const sourceCoverUrl = await resolveBookCoverUrl(publishBook.cover);
+        if (sourceCoverUrl) {
+          const response = await fetch(sourceCoverUrl);
+          if (response.ok) {
+            const blob = await response.blob();
+            const file = new File([blob], "cover.jpg", { type: blob.type || "image/jpeg" });
+            coverUrl = await uploadKudiCover(user.id, file);
+          }
+        }
+      } catch {
+        coverUrl = null;
+      }
+      if (!coverUrl) {
+        const palette = coverPalette(publishBook);
+        const title = publishBook.title || "Untitled book";
+        const canvas = document.createElement("canvas");
+        canvas.width = 420;
+        canvas.height = 630;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Could not create a marketplace cover for this book.");
+        ctx.fillStyle = palette.background;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const gradient = ctx.createRadialGradient(
+          canvas.width * 0.84,
+          canvas.height * 0.08,
+          0,
+          canvas.width * 0.84,
+          canvas.height * 0.08,
+          canvas.width * 0.78,
+        );
+        gradient.addColorStop(0, palette.accent + "6b");
+        gradient.addColorStop(1, palette.accent + "00");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = palette.text;
+        ctx.font = "bold 30px serif";
+        ctx.textBaseline = "top";
+        const words = title.split(/\s+/);
+        let line = "";
+        let y = 70;
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > canvas.width - 56 && line) {
+            ctx.fillText(line, 28, y);
+            line = word;
+            y += 38;
+          } else {
+            line = test;
+          }
+        }
+        if (line) ctx.fillText(line, 28, y);
+        ctx.fillStyle = palette.accent;
+        ctx.fillRect(28, y + 46, 60, 3);
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.92),
+        );
+        if (!blob) throw new Error("Could not render a marketplace cover for this book.");
+        const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
+        coverUrl = await uploadKudiCover(user.id, file);
+      }
+      const fileNameBase =
+        (publishBook.title || "book")
+          .replace(/[^a-zA-Z0-9._-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 100) || "book";
+      const bookDocument = buildBookDocument(publishBook, {
+        authorName: publishBook.outline?.author || undefined,
+        autoPrint: false,
+        coverUrl,
+      });
+      const bookFile = new File([bookDocument], `${fileNameBase}.html`, {
+        type: "text/html;charset=utf-8",
+      });
+      const uploadedProductFile = await uploadKudiProductFile(user.id, bookFile);
       await publishProduct({
         title: publishBook.title || "Untitled book",
         description: publishBook.subtitle || publishBook.idea || "",
-        productType: (publishBook.audiobook?.chapters?.length ?? 0) > 0 ? "audiobook" : "ebook",
+        productType: "ebook",
+        coverUrl,
         priceNgn: Number(publishNgn || 0),
         priceUsd: Number(publishUsd || 0),
         sourceBookId: publishBook.id,
+        productFilePath: uploadedProductFile.path,
+        productFileName: uploadedProductFile.name,
       });
       toast({
         title: "Published to KudiPlace",
@@ -453,8 +534,8 @@ export function BookmakerHistorySection() {
           <DialogHeader>
             <DialogTitle>Publish to KudiPlace</DialogTitle>
             <DialogDescription>
-              List “{publishBook?.title || "Untitled book"}” on KudiPlace. It will appear
-              in My Store and the general Marketplace with its own price.
+              List “{publishBook?.title || "Untitled book"}” as an ebook with its cover and
+              a downloadable, print-ready book file.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">

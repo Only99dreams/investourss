@@ -4,6 +4,7 @@ import { Bell, CalendarClock, Menu, Search, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { supabase } from "@/integrations/supabase/client";
 import { getBookmakerEntitlement, BOOKMAKER_CREDITS_CHANGED } from "@/lib/bookmakerApi";
 import { isActiveSubscriber, planLabel, planRank } from "@/lib/subscription";
@@ -120,6 +121,7 @@ export function DashboardHeader({ title, onMenuClick }: DashboardHeaderProps) {
     <header className="min-h-20 md:min-h-16 border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-10">
       <div className="flex items-center justify-between gap-3 min-h-20 md:min-h-16 px-4 md:px-6 py-2 flex-wrap">
         <div className="flex items-center gap-4">
+          <CurrencySwitcher compact className="md:hidden" />
           <Button variant="ghost" size="icon" className="md:hidden" onClick={onMenuClick}>
             <Menu className="w-5 h-5" />
           </Button>
@@ -132,6 +134,7 @@ export function DashboardHeader({ title, onMenuClick }: DashboardHeaderProps) {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3 flex-wrap justify-end">
+          <CurrencySwitcher className="hidden md:inline-flex" />
           <div className="hidden md:block relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input 

@@ -58,8 +58,11 @@ export function ProductCard({
         {product.cover_url ? (
           <img src={product.cover_url} alt={product.title} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-accent/15">
-            <Icon className="h-12 w-12 text-primary/60" />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 px-4 text-center">
+            <span className="text-3xl font-bold text-primary/70">
+              {(product.title || "?").trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="line-clamp-2 text-xs font-medium text-primary/80">{product.title}</span>
           </div>
         )}
         <Badge variant="secondary" className="absolute left-2 top-2 gap-1 text-[10px]">

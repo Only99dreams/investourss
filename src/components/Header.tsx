@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Menu, X, User, LogOut, Settings, LayoutDashboard, ChevronDown, Shield, Building, Building2, BookOpen, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CurrencySwitcher } from "@/components/CurrencySwitcher";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -110,6 +111,7 @@ const Header = ({ brandLabel = "Investours" }: HeaderProps) => {
 
           {/* Auth Section */}
           <div className="hidden md:flex items-center gap-3">
+            <CurrencySwitcher />
             {isLoading ? (
               <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
             ) : user ? (
@@ -190,6 +192,7 @@ const Header = ({ brandLabel = "Investours" }: HeaderProps) => {
 
           {/* Mobile Controls */}
           <div className="md:hidden flex items-center gap-1.5">
+            <CurrencySwitcher compact className="h-9 px-2.5" />
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="p-2 text-foreground"

@@ -188,10 +188,10 @@ export function DashboardSidebar() {
         )}
       </nav>
 
-      <div className="p-2 border-t border-border shrink-0 hidden md:block">
+      <div className="p-2 border-t border-border shrink-0">
         <button
           onClick={handleSignOut}
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive w-full transition-colors"
+          className="hidden md:flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive w-full transition-colors"
         >
           <LogOut className="w-4 h-4" />
           Sign Out

@@ -213,6 +213,14 @@ export function MyStoreSection() {
       });
       return;
     }
+    if (!coverFile) {
+      toast({
+        title: "Cover image required",
+        description: "Upload a cover image so the product shows a thumbnail on the marketplace.",
+        variant: "destructive",
+      });
+      return;
+    }
     setPublishing(true);
     try {
       const coverUrl = coverFile ? await uploadKudiCover(user.id, coverFile) : null;

@@ -10,12 +10,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { listMarketplaceProducts } from "@/lib/kudiplaceApi";
 import type { KudiProduct, ProductType } from "@/lib/kudiplace";
 
 const KudiPlace = () => {
   const { user } = useAuth();
+  const { currency } = useCurrency();
   const { rates, error: ratesError } = usePublicCommissionRates();
   const [products, setProducts] = useState<KudiProduct[]>([]);
   const [loading, setLoading] = useState(true);

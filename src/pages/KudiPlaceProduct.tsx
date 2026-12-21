@@ -250,8 +250,11 @@ const KudiPlaceProduct = () => {
               {product.cover_url ? (
                 <img src={product.cover_url} alt={product.title} className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center">
-                  <Icon className="h-20 w-20 text-primary/50" />
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary/20 to-accent/20 px-6 text-center">
+                  <span className="text-5xl font-bold text-primary/70">
+                    {(product.title || "?").trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="line-clamp-3 text-sm font-medium text-primary/80">{product.title}</span>
                 </div>
               )}
             </div>
