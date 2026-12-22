@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Crown, Loader2, Search, Store, Tag } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Crown, Loader2, Search, Store } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,7 @@ export function MarketplaceSection() {
   const { currency } = useCurrency();
   const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const type = currency === "USD" ? "USD" : "NGN";
 
   const [loading, setLoading] = useState(true);
@@ -85,6 +86,15 @@ export function MarketplaceSection() {
   }, [load]);
 
   const openMarkup = (product: KudiProduct) => {
+    if (!hasPremium) {
+      toast({
+        title: "Premium plan needed",
+        description: "An active premium plan is required to mark up products and add them to your store.",
+        variant: "destructive",
+      });
+      navigate("/subscribe");
+      return;
+    }
     const baseNgn = Number(product.base_price_ngn);
     const baseUsd = Number(product.base_price_usd);
     setSelected(product);
@@ -207,29 +217,19 @@ export function MarketplaceSection() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {products.map((product) => {
             const own = product.owner_id === user?.id;
             const alreadyMarkedUp = markedUpIds.has(product.id);
             return (
-              <div key={product.id} className="space-y-2">
-                <ProductCard product={product} showShare />
-                {own ? (
-                  <p className="text-center text-xs text-muted-foreground">Your product</p>
-                ) : alreadyMarkedUp ? (
-                  <Button asChild variant="outline" size="sm" className="w-full">
-                    <Link to="/dashboard/my-store">Already in My Store</Link>
-                  </Button>
-                ) : hasPremium ? (
-                  <Button variant="outline" size="sm" className="w-full" onClick={() => openMarkup(product)}>
-                    <Tag className="mr-1.5 h-4 w-4" /> Markup &amp; Add to My Store
-                  </Button>
-                ) : (
-                  <p className="text-center text-xs text-muted-foreground">
-                    Upgrade to an active premium plan to mark up products.
-                  </p>
-                )}
-              </div>
+              <ProductCard
+                key={product.id}
+                product={product}
+                showShare
+                onMarkup={own ? undefined : () => openMarkup(product)}
+                markupLabel={alreadyMarkedUp ? "Already in My Store" : undefined}
+                markupDisabled={alreadyMarkedUp}
+              />
             );
           })}
         </div>

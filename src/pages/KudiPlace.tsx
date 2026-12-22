@@ -5,24 +5,121 @@ import Header from "@/components/Header";
 import { Footer } from "@/components/ui/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
-import { listMarketplaceProducts } from "@/lib/kudiplaceApi";
-import type { KudiProduct, ProductType } from "@/lib/kudiplace";
+import { useToast } from "@/hooks/use-toast";
+import { useNavigate } from "react-router-dom";
+import {
+  hasActivePremium,
+  listMarketplaceProducts,
+  listResellerProducts,
+  saveMarkup,
+} from "@/lib/kudiplaceApi";
+import {
+  formatKudiMoney,
+  kudiPrice,
+  productBreakdown,
+  type KudiProduct,
+  type ProductType,
+} from "@/lib/kudiplace";
 
 const KudiPlace = () => {
   const { user } = useAuth();
   const { currency } = useCurrency();
   const { rates, error: ratesError } = usePublicCommissionRates();
+  const { toast } = useToast();
+  const navigate = useNavigate();
   const [products, setProducts] = useState<KudiProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [type, setType] = useState<ProductType | "all">("all");
+  const [hasPremium, setHasPremium] = useState(false);
+  const [markedUpIds, setMarkedUpIds] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<KudiProduct | null>(null);
+  const [priceNgn, setPriceNgn] = useState("");
+  const [priceUsd, setPriceUsd] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setHasPremium(false);
+      setMarkedUpIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    Promise.all([hasActivePremium(user.id), listResellerProducts(user.id)])
+      .then(([premium, markups]) => {
+        if (cancelled) return;
+        setHasPremium(premium);
+        setMarkedUpIds(new Set(markups.map((m) => m.product_id)));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHasPremium(false);
+          setMarkedUpIds(new Set());
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const openMarkup = (product: KudiProduct) => {
+    if (!user) {
+      navigate(`/auth?mode=login&redirect=${encodeURIComponent("/kudiplace")}`);
+      return;
+    }
+    if (!hasPremium) {
+      toast({
+        title: "Premium plan needed",
+        description: "An active premium plan is required to mark up products and add them to your store.",
+        variant: "destructive",
+      });
+      navigate("/subscribe");
+      return;
+    }
+    const baseNgn = Number(product.base_price_ngn);
+    const baseUsd = Number(product.base_price_usd);
+    setSelected(product);
+    setPriceNgn(String(Math.ceil(baseNgn * 1.2)));
+    setPriceUsd(String(Math.round(baseUsd * 1.2 * 100) / 100));
+  };
+
+  const handleSave = async () => {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      await saveMarkup(selected.id, Number(priceNgn), Number(priceUsd));
+      setMarkedUpIds((prev) => new Set(prev).add(selected.id));
+      toast({
+        title: "Product added to My Store",
+        description: "The marked-up copy now sits in your personal store. The publisher price stays on the Marketplace.",
+      });
+      setSelected(null);
+    } catch (error) {
+      toast({
+        title: "Could not save markup",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -161,14 +258,85 @@ const KudiPlace = () => {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+            <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {products.map((product) => {
+                const own = product.owner_id === user?.id;
+                const alreadyMarkedUp = markedUpIds.has(product.id);
+                return (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onMarkup={own ? undefined : () => openMarkup(product)}
+                    markupLabel={alreadyMarkedUp ? "In My Store" : undefined}
+                    markupDisabled={alreadyMarkedUp}
+                  />
+                );
+              })}
             </div>
           )}
         </section>
       </main>
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Set your markup price</DialogTitle>
+            <DialogDescription>
+              A copy of this product moves to My Store at your price. The publisher's
+              product and publisher price stay on the Marketplace. Your markup profit replaces
+              the {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
+            </DialogDescription>
+          </DialogHeader>
+          {selected ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="font-medium">{selected.title}</p>
+                <p className="mt-1 text-muted-foreground">
+                  Publisher price: {formatKudiMoney(kudiPrice(selected, type), type)}
+                </p>
+                <p className="text-muted-foreground">
+                  Buyer pays (without markup):{" "}
+                  {formatKudiMoney(
+                    productBreakdown(kudiPrice(selected, type), type, "affiliate", rates).final,
+                    type,
+                  )}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="markup-ngn">Your price (₦) *</Label>
+                  <Input
+                    id="markup-ngn"
+                    type="number"
+                    min="0"
+                    value={priceNgn}
+                    onChange={(e) => setPriceNgn(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="markup-usd">Your price ($) *</Label>
+                  <Input
+                    id="markup-usd"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={priceUsd}
+                    onChange={(e) => setPriceUsd(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelected(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving || !priceNgn || !priceUsd}>
+              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save to My Store
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <div className="container mx-auto px-4 pb-8">
         <h3 className="text-sm font-semibold text-foreground mb-1">Non-Exclusive Distribution Right &amp; Product Delisting</h3>
         <p className="text-xs text-muted-foreground leading-relaxed">

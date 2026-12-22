@@ -623,7 +623,7 @@ export function MyStoreSection() {
                   : "No marketplace products match your franchise plan yet."}
               </p>
             ) : (
-              <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {franchiseProducts.map((product) => (
                   <ProductCard key={product.id} product={product} showShare franchiseSale />
                 ))}
@@ -650,7 +650,7 @@ export function MyStoreSection() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -667,7 +667,7 @@ export function MyStoreSection() {
       {markups.length > 0 ? (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Marked-up Products ({markups.length})</h2>
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {markups.map((r) =>
               r.product ? (
                 <ProductCard key={r.id} product={r.product} reseller={r} showOwner={false} showBuy={false} />
