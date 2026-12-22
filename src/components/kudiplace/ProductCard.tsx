@@ -154,18 +154,9 @@ export function ProductCard({
           </p>
         ) : null}
         <div className="mt-auto space-y-0.5 pt-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-1 gap-y-0.5">
-            <span className="min-w-0 text-[10px] text-muted-foreground">
-              {displayPrice === base ? "Publisher price" : "Buyer pays"}
-            </span>
-            <span className="shrink-0 whitespace-nowrap text-xs font-bold text-primary sm:text-sm">{formatKudiMoney(displayPrice, type)}</span>
-          </div>
-          {displayPrice !== base ? (
-            <p className="text-[11px] text-muted-foreground">
-              Publisher price {formatKudiMoney(base, type)}
-              {reseller ? ` • Your price ${formatKudiMoney(salePrice, type)}` : ""}
-            </p>
-          ) : null}
+          <span className="block text-xs font-bold text-primary sm:text-sm">
+            {formatKudiMoney(displayPrice, type)}
+          </span>
           {ratesError ? (
             <p className="text-[11px] text-destructive">
               Current commission rates could not be verified; this estimate may be outdated.

@@ -16,13 +16,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
-import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { useToast } from "@/hooks/use-toast";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import {
   formatKudiMoney,
-  kudiPrice,
   productBreakdown,
   type KudiProduct,
   type ProductType,
@@ -37,11 +35,9 @@ import {
 
 export function MarketplaceSection() {
   const { user } = useAuth();
-  const { currency } = useCurrency();
   const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const type = currency === "USD" ? "USD" : "NGN";
 
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
@@ -104,6 +100,26 @@ export function MarketplaceSection() {
 
   const handleSave = async () => {
     if (!selected) return;
+    const baseNgn = Number(selected.base_price_ngn);
+    const baseUsd = Number(selected.base_price_usd);
+    const ownNgn = Number(priceNgn);
+    const ownUsd = Number(priceUsd);
+    if (
+      !priceNgn.trim() ||
+      !Number.isFinite(ownNgn) ||
+      ownNgn <= baseNgn ||
+      !priceUsd.trim() ||
+      !Number.isFinite(ownUsd) ||
+      ownUsd <= baseUsd
+    ) {
+      toast({
+        title: "Check your markup prices",
+        description:
+          "Your price must be higher than the publisher price in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSaving(true);
     try {
       await saveMarkup(selected.id, Number(priceNgn), Number(priceUsd));
@@ -250,14 +266,25 @@ export function MarketplaceSection() {
               <div className="rounded-lg border bg-muted/40 p-3 text-sm">
                 <p className="font-medium">{selected.title}</p>
                 <p className="mt-1 text-muted-foreground">
-                  Publisher price: {formatKudiMoney(kudiPrice(selected, type), type)}
+                  Publisher price (₦): {formatKudiMoney(Number(selected.base_price_ngn), "NGN")}
                 </p>
                 <p className="text-muted-foreground">
-                  Buyer pays (without markup):{" "}
+                  Publisher price ($): {formatKudiMoney(Number(selected.base_price_usd), "USD")}
+                </p>
+                <p className="text-muted-foreground">
+                  Buyer pays without markup:{" "}
                   {formatKudiMoney(
-                    productBreakdown(kudiPrice(selected, type), type, "affiliate", rates).final,
-                    type,
+                    productBreakdown(Number(selected.base_price_ngn), "NGN", "affiliate", rates).final,
+                    "NGN",
+                  )}{" "}
+                  ·{" "}
+                  {formatKudiMoney(
+                    productBreakdown(Number(selected.base_price_usd), "USD", "affiliate", rates).final,
+                    "USD",
                   )}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Your price must be higher than the publisher price in both currencies.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

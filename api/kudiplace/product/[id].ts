@@ -8,6 +8,16 @@ const SUPABASE_KEY =
   "";
 const SITE_URL = (process.env.SITE_URL || "https://investours.app").replace(/\/$/, "");
 
+function requestOrigin(req: VercelRequest): string {
+  const proto = String(req.headers["x-forwarded-proto"] ?? "https")
+    .split(",")[0]
+    .trim();
+  const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "")
+    .split(",")[0]
+    .trim();
+  return host ? `${proto}://${host}` : SITE_URL;
+}
+
 const CRAWLER_UA =
   /facebookexternalhit|facebookcatalog|facebot|whatsapp|twitterbot|linkedinbot|slackbot|slack-imgproxy|discordbot|telegrambot|skypeuripreview|applebot|redditbot|embedly|pinterest|quora|vkshare|bot\b|crawler|spider|preview/i;
 
@@ -108,19 +118,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
   if (!product) return noStore(404, "This product is not available.");
 
-  const canonicalUrl = `${SITE_URL}/kudiplace/product/${encodeURIComponent(product.id)}`;
+  const origin = requestOrigin(req);
+  const canonicalUrl = `${origin}/kudiplace/product/${encodeURIComponent(product.id)}`;
   const appParams = new URLSearchParams();
   appParams.set("open", "1");
   if (ref) appParams.set("ref", ref);
   if (reseller) appParams.set("reseller", reseller);
   if (franchiseSale) appParams.set("franchise_sale", "1");
-  const appUrl = `${SITE_URL}/kudiplace/product/${encodeURIComponent(product.id)}?${appParams.toString()}`;
+  const appUrl = `${origin}/kudiplace/product/${encodeURIComponent(product.id)}?${appParams.toString()}`;
 
   // When opened as a normal page, serve the SPA shell. (Vercel rewrites all
   // /kudiplace/product/:id requests to this function.)
   if (String(req.query.open ?? "") === "1") {
     try {
-      const indexRes = await fetch(`${SITE_URL}/index.html`, {
+      const indexRes = await fetch(`${origin}/index.html`, {
         headers: { "user-agent": "Investours-OG-Proxy" },
       });
       const spaHtml = await indexRes.text();
@@ -129,7 +140,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).send(spaHtml);
     } catch {
       res.setHeader("Cache-Control", "no-store");
-      return res.redirect(302, `${SITE_URL}/kudiplace`);
+      return res.redirect(302, `${origin}/kudiplace`);
     }
   }
 
@@ -146,12 +157,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .filter(Boolean)
     .join(" — ")
     .slice(0, 300);
-  const image = (product.cover_url || `${SITE_URL}/logo.png`).trim();
+  const proxiedImage = `${origin}/api/kudiplace/image/${encodeURIComponent(product.id)}`;
+  const image = (product.cover_url ? proxiedImage : `${origin}/logo.png`).trim();
+  const imageType = product.cover_url
+    ? /\.png(\?|#|$)/i.test(product.cover_url)
+      ? "image/png"
+      : /\.webp(\?|#|$)/i.test(product.cover_url)
+        ? "image/webp"
+        : "image/jpeg"
+    : "image/png";
   const imageAlt = `${title} cover`;
 
   const imageTags = `
   <meta property="og:image" content="${escapeHtml(image)}" />
   <meta property="og:image:secure_url" content="${escapeHtml(image)}" />
+  <meta property="og:image:type" content="${escapeHtml(imageType)}" />
   <meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`;
   const twitterImageTags = `
   <meta name="twitter:image" content="${escapeHtml(image)}" />

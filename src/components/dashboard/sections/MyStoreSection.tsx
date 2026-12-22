@@ -214,6 +214,23 @@ export function MyStoreSection() {
 
   const handlePublish = async () => {
     if (!user) return;
+    const priceNgn = Number(form.priceNgn);
+    const priceUsd = Number(form.priceUsd);
+    if (
+      !form.priceNgn.trim() ||
+      !Number.isFinite(priceNgn) ||
+      priceNgn <= 0 ||
+      !form.priceUsd.trim() ||
+      !Number.isFinite(priceUsd) ||
+      priceUsd <= 0
+    ) {
+      toast({
+        title: "Both prices are required",
+        description: "Enter a price greater than zero in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (!productFile) {
       toast({
         title: "Product file required",
@@ -239,8 +256,8 @@ export function MyStoreSection() {
         description: form.description.trim(),
         productType: form.productType,
         coverUrl,
-        priceNgn: Number(form.priceNgn || 0),
-        priceUsd: Number(form.priceUsd || 0),
+        priceNgn,
+        priceUsd,
         productFilePath: uploaded.path,
         productFileName: uploaded.name,
       });
@@ -775,18 +792,18 @@ export function MyStoreSection() {
                 <Input
                   id="price-ngn"
                   type="number"
-                  min="0"
+                  min="0.01"
                   value={form.priceNgn}
                   onChange={(e) => setForm({ ...form, priceNgn: e.target.value })}
                   placeholder="5000"
                 />
               </div>
               <div>
-                <Label htmlFor="price-usd">Price in Dollars ($)</Label>
+                <Label htmlFor="price-usd">Price in Dollars ($) *</Label>
                 <Input
                   id="price-usd"
                   type="number"
-                  min="0"
+                  min="0.01"
                   step="0.01"
                   value={form.priceUsd}
                   onChange={(e) => setForm({ ...form, priceUsd: e.target.value })}
@@ -801,7 +818,13 @@ export function MyStoreSection() {
             </Button>
             <Button
               onClick={handlePublish}
-              disabled={publishing || !form.title.trim() || !productFile}
+              disabled={
+                publishing ||
+                !form.title.trim() ||
+                !productFile ||
+                !(Number(form.priceNgn) > 0) ||
+                !(Number(form.priceUsd) > 0)
+              }
             >
               {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {publishing ? "Uploading..." : "Publish"}

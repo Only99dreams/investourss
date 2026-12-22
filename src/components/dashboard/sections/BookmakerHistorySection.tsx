@@ -117,6 +117,23 @@ export function BookmakerHistorySection() {
 
   const handlePublishToKudiPlace = async () => {
     if (!publishBook || !user) return;
+    const priceNgn = Number(publishNgn);
+    const priceUsd = Number(publishUsd);
+    if (
+      !publishNgn.trim() ||
+      !Number.isFinite(priceNgn) ||
+      priceNgn <= 0 ||
+      !publishUsd.trim() ||
+      !Number.isFinite(priceUsd) ||
+      priceUsd <= 0
+    ) {
+      toast({
+        title: "Both prices are required",
+        description: "Enter a price greater than zero in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
     setPublishing(true);
     try {
       let coverUrl: string | null = null;
@@ -200,8 +217,8 @@ export function BookmakerHistorySection() {
         description: publishBook.subtitle || publishBook.idea || "",
         productType: "ebook",
         coverUrl,
-        priceNgn: Number(publishNgn || 0),
-        priceUsd: Number(publishUsd || 0),
+        priceNgn,
+        priceUsd,
         sourceBookId: publishBook.id,
         productFilePath: uploadedProductFile.path,
         productFileName: uploadedProductFile.name,
@@ -544,17 +561,17 @@ export function BookmakerHistorySection() {
               <Input
                 id="kp-price-ngn"
                 type="number"
-                min="0"
+                min="0.01"
                 value={publishNgn}
                 onChange={(e) => setPublishNgn(e.target.value)}
               />
             </div>
             <div>
-              <Label htmlFor="kp-price-usd">Price in Dollars ($)</Label>
+              <Label htmlFor="kp-price-usd">Price in Dollars ($) *</Label>
               <Input
                 id="kp-price-usd"
                 type="number"
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={publishUsd}
                 onChange={(e) => setPublishUsd(e.target.value)}
@@ -565,7 +582,12 @@ export function BookmakerHistorySection() {
             <Button variant="outline" onClick={() => setPublishBook(null)} disabled={publishing}>
               Cancel
             </Button>
-            <Button onClick={handlePublishToKudiPlace} disabled={publishing}>
+            <Button
+              onClick={handlePublishToKudiPlace}
+              disabled={
+                publishing || !(Number(publishNgn) > 0) || !(Number(publishUsd) > 0)
+              }
+            >
               {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Publish
             </Button>

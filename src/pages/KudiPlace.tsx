@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/kudiplace/ProductCard";
 import { useAuth } from "@/hooks/useAuth";
-import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
@@ -31,7 +30,6 @@ import {
 } from "@/lib/kudiplaceApi";
 import {
   formatKudiMoney,
-  kudiPrice,
   productBreakdown,
   type KudiProduct,
   type ProductType,
@@ -39,7 +37,6 @@ import {
 
 const KudiPlace = () => {
   const { user } = useAuth();
-  const { currency } = useCurrency();
   const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -101,6 +98,26 @@ const KudiPlace = () => {
 
   const handleSave = async () => {
     if (!selected) return;
+    const baseNgn = Number(selected.base_price_ngn);
+    const baseUsd = Number(selected.base_price_usd);
+    const ownNgn = Number(priceNgn);
+    const ownUsd = Number(priceUsd);
+    if (
+      !priceNgn.trim() ||
+      !Number.isFinite(ownNgn) ||
+      ownNgn <= baseNgn ||
+      !priceUsd.trim() ||
+      !Number.isFinite(ownUsd) ||
+      ownUsd <= baseUsd
+    ) {
+      toast({
+        title: "Check your markup prices",
+        description:
+          "Your price must be higher than the publisher price in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSaving(true);
     try {
       await saveMarkup(selected.id, Number(priceNgn), Number(priceUsd));
@@ -291,14 +308,25 @@ const KudiPlace = () => {
               <div className="rounded-lg border bg-muted/40 p-3 text-sm">
                 <p className="font-medium">{selected.title}</p>
                 <p className="mt-1 text-muted-foreground">
-                  Publisher price: {formatKudiMoney(kudiPrice(selected, type), type)}
+                  Publisher price (₦): {formatKudiMoney(Number(selected.base_price_ngn), "NGN")}
                 </p>
                 <p className="text-muted-foreground">
-                  Buyer pays (without markup):{" "}
+                  Publisher price ($): {formatKudiMoney(Number(selected.base_price_usd), "USD")}
+                </p>
+                <p className="text-muted-foreground">
+                  Buyer pays without markup:{" "}
                   {formatKudiMoney(
-                    productBreakdown(kudiPrice(selected, type), type, "affiliate", rates).final,
-                    type,
+                    productBreakdown(Number(selected.base_price_ngn), "NGN", "affiliate", rates).final,
+                    "NGN",
+                  )}{" "}
+                  ·{" "}
+                  {formatKudiMoney(
+                    productBreakdown(Number(selected.base_price_usd), "USD", "affiliate", rates).final,
+                    "USD",
                   )}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Your price must be higher than the publisher price in both currencies.
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -311,6 +339,13 @@ const KudiPlace = () => {
                     value={priceNgn}
                     onChange={(e) => setPriceNgn(e.target.value)}
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale:{" "}
+                    {formatKudiMoney(
+                      Math.max(0, Number(priceNgn || 0) - Number(selected.base_price_ngn)),
+                      "NGN",
+                    )}
+                  </p>
                 </div>
                 <div>
                   <Label htmlFor="markup-usd">Your price ($) *</Label>
@@ -322,6 +357,13 @@ const KudiPlace = () => {
                     value={priceUsd}
                     onChange={(e) => setPriceUsd(e.target.value)}
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale:{" "}
+                    {formatKudiMoney(
+                      Math.max(0, Number(priceUsd || 0) - Number(selected.base_price_usd)),
+                      "USD",
+                    )}
+                  </p>
                 </div>
               </div>
             </div>
