@@ -25,7 +25,8 @@ import { CoverPreview } from "@/components/bookmaker/CoverPreview";
 import { BookmakerPurchaseDialog } from "@/components/bookmaker/BookmakerPurchaseDialog";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { CREDIT_PACK_USD_PRICES, formatMoney } from "@/lib/pricing";
-import { buildBookDocument } from "@/lib/bookExport";
+import { buildBookPdfFile } from "@/lib/bookPdf";
+import { buildBookAudioFile } from "@/lib/bookAudio";
 import {
   DEFAULT_ENTITLEMENT,
   type BookmakerBook,
@@ -61,6 +62,7 @@ export function BookmakerHistorySection() {
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [publishBook, setPublishBook] = useState<BookmakerBook | null>(null);
+  const [publishFormat, setPublishFormat] = useState<"pdf" | "audio" | "both">("pdf");
   const [publishNgn, setPublishNgn] = useState("5000");
   const [publishUsd, setPublishUsd] = useState("9.99");
   const [publishing, setPublishing] = useState(false);
@@ -198,34 +200,55 @@ export function BookmakerHistorySection() {
         const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
         coverUrl = await uploadKudiCover(user.id, file);
       }
+      const title = publishBook.title || "Untitled book";
+      const description = publishBook.subtitle || publishBook.idea || "";
       const fileNameBase =
         (publishBook.title || "book")
           .replace(/[^a-zA-Z0-9._-]+/g, "-")
           .replace(/^-+|-+$/g, "")
           .slice(0, 100) || "book";
-      const bookDocument = buildBookDocument(publishBook, {
-        authorName: publishBook.outline?.author || undefined,
-        autoPrint: false,
-        coverUrl,
-      });
-      const bookFile = new File([bookDocument], `${fileNameBase}.html`, {
-        type: "text/html;charset=utf-8",
-      });
-      const uploadedProductFile = await uploadKudiProductFile(user.id, bookFile);
-      await publishProduct({
-        title: publishBook.title || "Untitled book",
-        description: publishBook.subtitle || publishBook.idea || "",
-        productType: "ebook",
-        coverUrl,
-        priceNgn,
-        priceUsd,
-        sourceBookId: publishBook.id,
-        productFilePath: uploadedProductFile.path,
-        productFileName: uploadedProductFile.name,
-      });
+      const formats: ("pdf" | "audio")[] =
+        publishFormat === "both" ? ["pdf", "audio"] : [publishFormat];
+      const published: string[] = [];
+      for (const format of formats) {
+        if (format === "pdf") {
+          const bookFile = await buildBookPdfFile(publishBook, fileNameBase, {
+            authorName: publishBook.outline?.author || undefined,
+            coverUrl: coverUrl,
+          });
+          const uploadedProductFile = await uploadKudiProductFile(user.id, bookFile);
+          await publishProduct({
+            title,
+            description,
+            productType: "ebook",
+            coverUrl,
+            priceNgn,
+            priceUsd,
+            sourceBookId: publishBook.id,
+            productFilePath: uploadedProductFile.path,
+            productFileName: uploadedProductFile.name,
+          });
+          published.push("PDF ebook");
+        } else {
+          const audioFile = await buildBookAudioFile(publishBook, `${fileNameBase}-audiobook`);
+          const uploadedProductFile = await uploadKudiProductFile(user.id, audioFile);
+          await publishProduct({
+            title: `${title} (Audiobook)`,
+            description,
+            productType: "audiobook",
+            coverUrl,
+            priceNgn,
+            priceUsd,
+            sourceBookId: publishBook.id,
+            productFilePath: uploadedProductFile.path,
+            productFileName: uploadedProductFile.name,
+          });
+          published.push("audio audiobook");
+        }
+      }
       toast({
         title: "Published to KudiPlace",
-        description: "Your book is now in My Store and the general Marketplace.",
+        description: `Your ${published.join(" and ")} ${published.length > 1 ? "are" : "is"} now in My Store and the general Marketplace.`,
       });
       setPublishBook(null);
     } catch (err) {
@@ -467,7 +490,10 @@ export function BookmakerHistorySection() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => setPublishBook(book)}
+                          onClick={() => {
+                            setPublishFormat("pdf");
+                            setPublishBook(book);
+                          }}
                           disabled={!ready}
                           className="gap-1.5"
                           title={ready ? "Publish to KudiPlace Marketplace" : "Write the manuscript first"}
@@ -551,10 +577,54 @@ export function BookmakerHistorySection() {
           <DialogHeader>
             <DialogTitle>Publish to KudiPlace</DialogTitle>
             <DialogDescription>
-              List “{publishBook?.title || "Untitled book"}” as an ebook with its cover and
-              a downloadable, print-ready book file.
+              List “{publishBook?.title || "Untitled book"}” with its cover and a downloadable
+              file.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <Label>What to share</Label>
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={publishFormat === "pdf" ? "default" : "outline"}
+                onClick={() => setPublishFormat("pdf")}
+              >
+                PDF
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={publishFormat === "audio" ? "default" : "outline"}
+                disabled={(publishBook?.audiobook?.chapters?.length ?? 0) === 0}
+                onClick={() => setPublishFormat("audio")}
+              >
+                Audio
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={publishFormat === "both" ? "default" : "outline"}
+                disabled={(publishBook?.audiobook?.chapters?.length ?? 0) === 0}
+                onClick={() => setPublishFormat("both")}
+              >
+                Both
+              </Button>
+            </div>
+            {(publishBook?.audiobook?.chapters?.length ?? 0) === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                This book has no narration yet. Narrate it to share the audio.
+              </p>
+            ) : publishFormat === "both" ? (
+              <p className="text-xs text-muted-foreground">
+                Both creates two listings at these prices: a PDF ebook and an audio audiobook.
+              </p>
+            ) : publishFormat === "audio" ? (
+              <p className="text-xs text-muted-foreground">
+                Audio publishes the narrated book as one WAV file.
+              </p>
+            ) : null}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="kp-price-ngn">Price in Naira (₦) *</Label>

@@ -200,7 +200,15 @@ export async function uploadKudiProductFile(
     upsert: false,
     contentType: file.type || "application/octet-stream",
   });
-  if (error) throw error;
+  if (error) {
+    const message = (error.message || "").toLowerCase();
+    if (message.includes("maximum allowed size") || message.includes("too large")) {
+      throw new Error(
+        "The file is too large for storage. Raise the file size limit in Supabase Storage settings, or publish a smaller file.",
+      );
+    }
+    throw error;
+  }
   return { path, name: file.name, size: file.size };
 }
 
