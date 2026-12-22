@@ -10,7 +10,17 @@
     },
     {
       "source": "/kudiplace/product/:id",
-      "missing": [{ "type": "query", "key": "open" }],
+      "has": [
+        {
+          "type": "query",
+          "key": "open",
+          "value": "1"
+        }
+      ],
+      "destination": "/index.html"
+    },
+    {
+      "source": "/kudiplace/product/:id",
       "destination": "/api/kudiplace/product/:id"
     },
     {
