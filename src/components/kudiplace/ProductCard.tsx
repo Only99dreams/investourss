@@ -27,6 +27,7 @@ interface ProductCardProps {
   showShare?: boolean;
   showOwner?: boolean;
   showBuy?: boolean;
+  franchiseSale?: boolean;
   onEditListing?: () => void;
   onDeleteListing?: () => void;
 }
@@ -37,6 +38,7 @@ export function ProductCard({
   showShare = true,
   showOwner = true,
   showBuy = true,
+  franchiseSale = false,
   onEditListing,
   onDeleteListing,
 }: ProductCardProps) {
@@ -50,15 +52,32 @@ export function ProductCard({
   const resellerSplit = reseller
     ? resellerBreakdown(base, salePrice, type, rates.marketplaceCommission)
     : null;
-  const breakdown = reseller ? null : productBreakdown(base, type, "affiliate", rates);
+  const breakdown = reseller
+    ? null
+    : productBreakdown(
+        base,
+        type,
+        franchiseSale ? "franchisee" : "affiliate",
+        rates,
+        product.franchise_commission_rate,
+      );
   const displayPrice = resellerSplit ? resellerSplit.final : (breakdown?.final ?? base);
-  const shareUrl = productShareUrl(product.id, profile?.referral_code);
+  const shareBaseUrl = productShareUrl(product.id, profile?.referral_code);
+  const isFranchiseLink = franchiseSale && Boolean(profile?.referral_code);
+  const shareUrl = isFranchiseLink
+    ? `${shareBaseUrl}${shareBaseUrl.includes("?") ? "&" : "?"}franchise_sale=1`
+    : shareBaseUrl;
   const shareText = productShareText(product, shareUrl);
   const Icon = product.product_type === "audiobook" ? Headphones : BookOpen;
-  const productLink = `/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`;
+  const productParams = new URLSearchParams();
+  if (reseller) productParams.set("reseller", reseller.id);
+  if (isFranchiseLink && profile?.referral_code) productParams.set("ref", profile.referral_code);
+  if (isFranchiseLink) productParams.set("franchise_sale", "1");
+  const productQuery = productParams.toString();
+  const productLink = `/kudiplace/product/${product.id}${productQuery ? `?${productQuery}` : ""}`;
 
   return (
-    <Card className="flex h-full flex-col overflow-hidden transition-colors hover:border-primary/40">
+    <Card className="flex h-full min-w-0 flex-col overflow-hidden transition-colors hover:border-primary/40">
       <div className="aspect-[210/297] w-full overflow-hidden bg-secondary/40">
         {product.cover_url ? (
           <img src={product.cover_url} alt={product.title} className="h-full w-full object-cover" />
@@ -71,7 +90,7 @@ export function ProductCard({
           </div>
         )}
       </div>
-      <CardContent className="flex flex-1 flex-col gap-2 p-4">
+      <CardContent className="flex min-w-0 flex-1 flex-col gap-2 p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary" className="gap-1 text-[10px]">
             <Icon className="h-3 w-3" />
@@ -111,17 +130,17 @@ export function ProductCard({
             </div>
           ) : null}
         </div>
-        <Link to={productLink} className="break-words font-semibold hover:text-primary">
+        <Link to={productLink} className="line-clamp-2 break-words font-semibold hover:text-primary">
           {product.title}
         </Link>
         {showOwner ? (
-          <p className="break-words text-xs text-muted-foreground">
+          <p className="line-clamp-1 break-words text-xs text-muted-foreground">
             {product.store_name ? `${product.store_name} • ` : ""}
             {product.owner_name ?? "Investours Creator"}
           </p>
         ) : null}
         {product.description ? (
-          <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
+          <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs text-muted-foreground">
             {product.description}
           </p>
         ) : null}
@@ -130,7 +149,7 @@ export function ProductCard({
             <span className="text-xs text-muted-foreground">
               {displayPrice === base ? "Publisher price" : "Buyer pays"}
             </span>
-            <span className="text-lg font-bold text-primary">{formatKudiMoney(displayPrice, type)}</span>
+            <span className="break-words text-base font-bold text-primary sm:text-lg">{formatKudiMoney(displayPrice, type)}</span>
           </div>
           {displayPrice !== base ? (
             <p className="text-[11px] text-muted-foreground">
@@ -144,7 +163,7 @@ export function ProductCard({
             </p>
           ) : null}
         </div>
-        <div className="flex items-center gap-2 pt-2">
+        <div className="grid grid-cols-1 gap-2 pt-2 min-[420px]:grid-cols-2">
           {showBuy ? (
             <Button asChild size="sm" className="flex-1">
               <Link to={productLink}>Buy Now</Link>
@@ -157,7 +176,7 @@ export function ProductCard({
               size="sm"
               onClick={() => setShareOpen((open) => !open)}
               aria-expanded={shareOpen}
-              className={showBuy ? "" : "flex-1"}
+              className="w-full"
             >
               <Share2 className="mr-1.5 h-4 w-4" /> {shareOpen ? "Hide Share" : "Share"}
             </Button>

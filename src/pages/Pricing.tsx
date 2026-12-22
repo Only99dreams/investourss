@@ -71,6 +71,7 @@ const Pricing = () => {
   const [packsLoading, setPacksLoading] = useState(true);
   const [b2bProcessing, setB2bProcessing] = useState(false);
   const [gateway, setGateway] = useState<PaymentGateway>("paystack");
+  const [pricingSectionOrder, setPricingSectionOrder] = useState<"premium_first" | "payg_first">("premium_first");
 
   // Carry the Bookmaker return target through the purchase flow so the member
   // lands back on the ebook they were writing once credits are active.
@@ -119,6 +120,26 @@ const Pricing = () => {
       }
     };
     fetchPacks();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchPricingOrder = async () => {
+      const { data, error } = await supabase
+        .from("system_settings")
+        .select("value")
+        .eq("key", "pricing_section_order")
+        .maybeSingle();
+      if (error) {
+        console.error("Failed to load pricing section order:", error);
+        return;
+      }
+      if (!cancelled && data?.value === "payg_first") setPricingSectionOrder("payg_first");
+    };
+    void fetchPricingOrder();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // ── B2B Paystack ───────────────────────────────────────────────────────────
@@ -281,7 +302,10 @@ const Pricing = () => {
             className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto"
           >
             {/* Premium Plan */}
-            <motion.div variants={fadeInUp}>
+            <motion.div
+              variants={fadeInUp}
+              className={pricingSectionOrder === "premium_first" ? "order-1" : "order-2"}
+            >
               <Card variant="elevated" className="h-full border-2 border-primary shadow-xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 bg-primary text-primary-foreground px-4 py-1 text-sm font-semibold rounded-bl-lg">
                   RECOMMENDED
@@ -452,7 +476,10 @@ const Pricing = () => {
             </motion.div>
 
             {/* Platform Credit Packs */}
-            <motion.div variants={fadeInUp}>
+            <motion.div
+              variants={fadeInUp}
+              className={pricingSectionOrder === "payg_first" ? "order-1" : "order-2"}
+            >
               <Card variant="elevated" className="h-full border-2 border-border/50">
                 <CardHeader className="text-center pb-4">
                   <CardTitle className="text-2xl font-bold">Platform Credit Packs</CardTitle>

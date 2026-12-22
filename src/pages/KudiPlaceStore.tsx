@@ -78,7 +78,7 @@ const KudiPlaceStore = () => {
             {products.length > 0 ? (
               <section>
                 <h2 className="mb-4 text-xl font-semibold">Store Products</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {products.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -88,7 +88,7 @@ const KudiPlaceStore = () => {
             {resellerProducts.length > 0 ? (
               <section>
                 <h2 className="mb-4 text-xl font-semibold">Marked-up Products</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {resellerProducts.map((r) =>
                     r.product ? (
                       <ProductCard key={r.id} product={r.product} reseller={r} />

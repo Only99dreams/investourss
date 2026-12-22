@@ -71,6 +71,7 @@ const KudiPlaceProduct = () => {
 
   const resellerId = searchParams.get("reseller");
   const urlRef = searchParams.get("ref");
+  const franchiseSale = searchParams.get("franchise_sale") === "1";
   const promoterCode = urlRef || readReferralCode() || "";
 
   useEffect(() => {
@@ -86,36 +87,19 @@ const KudiPlaceProduct = () => {
           const r = await getResellerProduct(resellerId);
           if (!cancelled) setReseller(r && r.product_id === id ? r : null);
         }
-        // Set Open Graph meta tags for social share preview
-        if (!cancelled && p?.cover_url) {
-          try {
-            const metaExists = document.querySelector('meta[property="og:image"]');
-            if (!metaExists) {
-              const ogImage = document.createElement('meta');
-              ogImage.property = "og:image";
-              ogImage.content = p.cover_url;
-              ogImage.name = "og:image";
-              document.head.appendChild(ogImage);
+        if (!cancelled) {
+          const setMeta = (property: string, content: string) => {
+            let meta = document.querySelector<HTMLMetaElement>(`meta[property="${property}"]`);
+            if (!meta) {
+              meta = document.createElement("meta");
+              meta.setAttribute("property", property);
+              document.head.appendChild(meta);
             }
-            const ogTitle = document.querySelector('meta[property="og:title"]');
-            if (!ogTitle) {
-              const ogT = document.createElement('meta');
-              ogT.property = "og:title";
-              ogT.content = p.title || "Investours book";
-              ogT.name = "og:title";
-              document.head.appendChild(ogT);
-            }
-            const ogDesc = document.querySelector('meta[property="og:description"]');
-            if (!ogDesc) {
-              const ogD = document.createElement('meta');
-              ogD.property = "og:description";
-              ogD.content = p.description || "Available on KudiPlace";
-              ogD.name = "og:description";
-              document.head.appendChild(ogD);
-            }
-          } catch {
-            // ignore if meta already exists or error
-          }
+            meta.content = content;
+          };
+          setMeta("og:title", p.title || "KudiPlace");
+          setMeta("og:description", "Discover this digital product on KudiPlace by Investours.");
+          if (p.cover_url) setMeta("og:image", p.cover_url);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -181,12 +165,15 @@ const KudiPlaceProduct = () => {
 
   const base = kudiPrice(product, type);
   const sale = reseller ? resellerPrice(reseller, type) : base;
-  const saleType =
-    order?.sale_type === "direct"
+  const saleType = order
+    ? order.sale_type === "direct"
       ? "direct"
-      : order?.sale_type === "franchisee"
+      : order.sale_type === "franchisee"
         ? "franchisee"
-        : "affiliate";
+        : "affiliate"
+    : franchiseSale
+      ? "franchisee"
+      : "affiliate";
   const defaultBreakdown = reseller
     ? resellerBreakdown(base, sale, type, rates.marketplaceCommission)
     : productBreakdown(base, type, saleType, rates, product.franchise_commission_rate);
@@ -247,6 +234,14 @@ const KudiPlaceProduct = () => {
 
   const handleDownload = async () => {
     if (!product?.product_file_path) return;
+    if (!hasFileAccess) {
+      toast({
+        title: "Purchase required",
+        description: "Complete your purchase before downloading this product.",
+        variant: "destructive",
+      });
+      return;
+    }
     setDownloading(true);
     try {
       const url = await getKudiProductFileUrl(product.product_file_path);

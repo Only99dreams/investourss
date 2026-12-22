@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Wallet, Gem, DollarSign, ArrowUpRight, ArrowDownRight, Clock, Building2 } from "lucide-react";
+import { Wallet, DollarSign, ArrowUpRight, ArrowDownRight, Clock, Building2 } from "lucide-react";
 import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
 import { formatMoney, normaliseCurrency, type Currency } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
@@ -31,9 +31,11 @@ import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 
 interface WalletData {
   id: string;
-  user_wallet_balance: number;
-  gem_points: number;
-  gfe_wallet_balance: number;
+  user_wallet_balance: number | null;
+  gem_points: number | null;
+  gfe_wallet_balance: number | null;
+  franchise_ad_allowance_ngn_balance: number | null;
+  franchise_ad_allowance_usd_balance: number | null;
   bank_name: string | null;
   bank_account_number: string | null;
   bank_account_name: string | null;
@@ -137,11 +139,16 @@ export function WalletsSection() {
 
       const amount = parseFloat(withdrawalForm.amount);
       const withdrawalCurrency: Currency =
-        withdrawalForm.wallet_type === "gfe_wallet" ? "USD" : "NGN";
+        withdrawalForm.wallet_type === "gfe_wallet" ||
+        withdrawalForm.wallet_type === "franchise_ad_allowance_usd" ? "USD" : "NGN";
       const minimum = withdrawalCurrency === "USD" ? 20 : 5000;
-      const balance = withdrawalForm.wallet_type === "user_wallet"
-        ? wallet.user_wallet_balance
-        : wallet.gfe_wallet_balance;
+      const balance = withdrawalForm.wallet_type === "gfe_wallet"
+        ? wallet.gfe_wallet_balance ?? 0
+        : withdrawalForm.wallet_type === "franchise_ad_allowance_ngn"
+          ? wallet.franchise_ad_allowance_ngn_balance ?? 0
+          : withdrawalForm.wallet_type === "franchise_ad_allowance_usd"
+            ? wallet.franchise_ad_allowance_usd_balance ?? 0
+            : wallet.user_wallet_balance ?? 0;
 
       if (isNaN(amount) || amount < minimum) {
         toast({
@@ -214,41 +221,44 @@ export function WalletsSection() {
     description: string;
     currency?: Currency;
     isPoints?: boolean;
+    adAllowance?: boolean;
   }[] = [
     {
       title: "User Wallet",
-      balance: wallet?.user_wallet_balance || 0,
+      balance: wallet?.user_wallet_balance ?? 0,
       icon: Wallet,
       color: "from-emerald to-emerald/70",
       description: "Naira income and payments",
       currency: "NGN",
     },
     {
-      title: "Gem Points",
-      balance: wallet?.gem_points || 0,
-      icon: Gem,
-      color: "from-gold to-gold/70",
-      description: "Earned from learning activities, challenges, and engagement. (Redeemable)",
-      isPoints: true,
-    },
-    {
       title: "USD Wallet",
-      balance: wallet?.gfe_wallet_balance || 0,
+      balance: wallet?.gfe_wallet_balance ?? 0,
       icon: DollarSign,
       color: "from-primary to-primary/70",
       description: "International earnings & referral commissions",
       currency: "USD",
     },
+    {
+      title: "Franchise Ad Allowance Wallet",
+      balance: wallet?.franchise_ad_allowance_ngn_balance ?? 0,
+      icon: Wallet,
+      color: "from-accent to-accent/70",
+      description: "NGN and USD franchise plan ad allowance balances",
+      currency: "NGN",
+      adAllowance: true,
+    },
   ];
 
   const withdrawalCurrency: Currency =
-    withdrawalForm.wallet_type === "gfe_wallet" ? "USD" : "NGN";
+    withdrawalForm.wallet_type === "gfe_wallet" ||
+    withdrawalForm.wallet_type === "franchise_ad_allowance_usd" ? "USD" : "NGN";
   const withdrawalMinimum = withdrawalCurrency === "USD" ? 20 : 5000;
 
   return (
     <div className="p-4 md:p-6 space-y-6">
       {/* Wallet Cards */}
-      <div className="grid md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {walletCards.map((card, index) => (
           <motion.div
             key={card.title}
@@ -265,8 +275,15 @@ export function WalletsSection() {
                     <p className="text-2xl font-bold mt-1">
                       {card.isPoints
                         ? card.balance.toLocaleString()
-                        : formatMoney(card.balance, card.currency ?? "NGN")}
+                        : card.adAllowance
+                          ? formatMoney(card.balance, "NGN")
+                          : formatMoney(card.balance, card.currency ?? "NGN")}
                     </p>
+                    {card.adAllowance ? (
+                      <p className="text-sm font-semibold mt-1">
+                        USD: {formatMoney(wallet?.franchise_ad_allowance_usd_balance ?? 0, "USD")}
+                      </p>
+                    ) : null}
                     <p className="text-xs text-muted-foreground mt-1">{card.description}</p>
                   </div>
                   <div className={cn(
@@ -418,6 +435,12 @@ export function WalletsSection() {
                           </SelectItem>
                           <SelectItem value="gfe_wallet">
                             USD Wallet ({formatMoney(wallet?.gfe_wallet_balance ?? 0, "USD")})
+                          </SelectItem>
+                          <SelectItem value="franchise_ad_allowance_ngn">
+                            Franchise Ad Allowance ({formatMoney(wallet?.franchise_ad_allowance_ngn_balance ?? 0, "NGN")})
+                          </SelectItem>
+                          <SelectItem value="franchise_ad_allowance_usd">
+                            Franchise Ad Allowance ({formatMoney(wallet?.franchise_ad_allowance_usd_balance ?? 0, "USD")})
                           </SelectItem>
                         </SelectContent>
                       </Select>

@@ -207,7 +207,7 @@ export function MarketplaceSection() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {products.map((product) => {
             const own = product.owner_id === user?.id;
             const alreadyMarkedUp = markedUpIds.has(product.id);

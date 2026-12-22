@@ -21,7 +21,7 @@ function escapeHtml(value: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
+    .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
 
@@ -32,8 +32,6 @@ type ProductRow = {
   description: string | null;
   cover_url: string | null;
   product_type: string | null;
-  base_price_ngn: number | null;
-  base_price_usd: number | null;
   store_name: string | null;
   owner_name: string | null;
 };
@@ -41,7 +39,7 @@ type ProductRow = {
 async function fetchProduct(id: string): Promise<ProductRow | null> {
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/marketplace_products?id=eq.${encodeURIComponent(id)}` +
-      `&select=id,owner_id,title,description,cover_url,product_type,base_price_ngn,base_price_usd&limit=1`,
+      `&select=id,owner_id,title,description,cover_url,product_type&limit=1`,
     { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
   );
   if (!res.ok) return null;
@@ -78,20 +76,11 @@ async function fetchProduct(id: string): Promise<ProductRow | null> {
   return product;
 }
 
-function formatPrice(product: ProductRow): string {
-  const ngn = Number(product.base_price_ngn);
-  if (Number.isFinite(ngn) && ngn > 0) {
-    return `NGN ${ngn.toLocaleString("en-NG")}`;
-  }
-  const usd = Number(product.base_price_usd);
-  if (Number.isFinite(usd) && usd > 0) return `$${usd.toLocaleString("en-US")}`;
-  return "";
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const id = String(req.query.id ?? "").trim();
   const ref = String(req.query.ref ?? "").trim();
   const reseller = String(req.query.reseller ?? "").trim();
+  const franchiseSale = String(req.query.franchise_sale ?? "") === "1";
 
   const noStore = (status: number, message: string) => {
     res.setHeader("Cache-Control", "no-store");
@@ -124,6 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   appParams.set("open", "1");
   if (ref) appParams.set("ref", ref);
   if (reseller) appParams.set("reseller", reseller);
+  if (franchiseSale) appParams.set("franchise_sale", "1");
   const appUrl = `${SITE_URL}/kudiplace/product/${encodeURIComponent(product.id)}?${appParams.toString()}`;
 
   // When opened as a normal page, serve the SPA shell. (Vercel rewrites all
@@ -150,27 +140,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const title = (product.title || "KudiPlace Product").trim();
   const seller = (product.store_name || product.owner_name || "Investours Creator").trim();
-  const price = formatPrice(product);
   const kind = product.product_type === "audiobook" ? "Audiobook" : "Ebook";
   const descBase = (product.description || "").trim().replace(/\s+/g, " ");
-  const desc = [price ? `${kind} • ${price}` : kind, `by ${seller}`, descBase]
+  const desc = [kind, `by ${seller}`, descBase]
     .filter(Boolean)
     .join(" — ")
     .slice(0, 300);
-  const image = (product.cover_url || "").trim();
+  const image = (product.cover_url || `${SITE_URL}/logo.png`).trim();
   const imageAlt = `${title} cover`;
 
-  const imageTags = image
-    ? `
+  const imageTags = `
   <meta property="og:image" content="${escapeHtml(image)}" />
   <meta property="og:image:secure_url" content="${escapeHtml(image)}" />
-  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`
-    : "";
-  const twitterImageTags = image
-    ? `
+  <meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`;
+  const twitterImageTags = `
   <meta name="twitter:image" content="${escapeHtml(image)}" />
-  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`
-    : "";
+  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -187,9 +172,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   <meta property="og:description" content="${escapeHtml(desc)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />${imageTags}
   <meta property="og:locale" content="en_NG" />
-  ${price ? `<meta property="product:price:amount" content="${escapeHtml(price.replace(/[^0-9.]/g, ""))}" />` : ""}
 
-  <meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(title)}" />
   <meta name="twitter:description" content="${escapeHtml(desc)}" />${twitterImageTags}
 
@@ -199,11 +183,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   <main style="max-width:44rem;margin:0 auto;padding:2rem 1rem 4rem">
     <p style="margin:0 0 1rem"><a href="${escapeHtml(`${SITE_URL}/kudiplace`)}" style="color:#2563eb;text-decoration:none;font-weight:600">KudiPlace by Investours</a></p>
     <article style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
-      ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(imageAlt)}" style="width:100%;max-height:420px;object-fit:cover;display:block;background:#e2e8f0" />` : ""}
+      <img src="${escapeHtml(image)}" alt="${escapeHtml(imageAlt)}" style="width:100%;max-height:420px;object-fit:cover;display:block;background:#e2e8f0" />
       <div style="padding:1.5rem">
         <p style="margin:0 0 .5rem;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b">${escapeHtml(kind)}</p>
         <h1 style="margin:0 0 .5rem;font-size:1.75rem;line-height:1.2">${escapeHtml(title)}</h1>
-        <p style="margin:0 0 .75rem;color:#475569">By ${escapeHtml(seller)}${price ? ` · <strong style="color:#0f172a">${escapeHtml(price)}</strong>` : ""}</p>
+        <p style="margin:0 0 .75rem;color:#475569">By ${escapeHtml(seller)}</p>
         ${descBase ? `<p style="margin:0;white-space:pre-wrap;line-height:1.6;color:#334155">${escapeHtml(descBase.slice(0, 500))}</p>` : ""}
         <p style="margin-top:1.5rem">
           <a href="${escapeHtml(appUrl)}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;padding:.8rem 1.2rem;border-radius:10px;font-weight:700">Buy on KudiPlace</a>

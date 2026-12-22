@@ -284,6 +284,5 @@ export function storeShareUrl(userId: string, referralCode?: string | null): str
 }
 
 export function productShareText(product: { title: string; description?: string | null }, url: string) {
-  const desc = product.description ? ` — ${product.description.slice(0, 120)}` : "";
-  return `${product.title}${desc}\nAvailable on KudiPlace by Investours:\n${url}`;
+  return `${product.title}\nAvailable on KudiPlace by Investours:\n${url}`;
 }

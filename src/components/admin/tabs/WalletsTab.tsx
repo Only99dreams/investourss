@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { FoldableTable } from "@/components/admin/FoldableTable";
+import { TableRangePagination, TABLE_PAGE_SIZE } from "@/components/admin/TableRangePagination";
 import {
   Table,
   TableBody,
@@ -40,6 +41,7 @@ const WalletsTab = () => {
   const [wallets, setWallets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [walletsPage, setWalletsPage] = useState(1);
   const [selectedWallet, setSelectedWallet] = useState<any>(null);
   const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
   const [transactionForm, setTransactionForm] = useState({
@@ -91,6 +93,7 @@ const WalletsTab = () => {
       }));
 
       setWallets(walletsWithProfiles);
+      setWalletsPage(1);
     } catch (error) {
       console.error("Error fetching wallets:", error);
       toast({
@@ -188,6 +191,10 @@ const WalletsTab = () => {
     const email = wallet.profile?.email?.toLowerCase() || "";
     return name.includes(q) || email.includes(q);
   });
+  const visibleWallets = filteredWallets.slice(
+    (walletsPage - 1) * TABLE_PAGE_SIZE,
+    walletsPage * TABLE_PAGE_SIZE,
+  );
 
   return (
     <Card>
@@ -201,7 +208,10 @@ const WalletsTab = () => {
             <Input
               placeholder="Search by name or email..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setWalletsPage(1);
+              }}
               className="pl-9"
             />
           </div>
@@ -234,7 +244,7 @@ const WalletsTab = () => {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredWallets.map((wallet) => (
+                    visibleWallets.map((wallet) => (
                       <TableRow key={wallet.id}>
                         <TableCell className="font-medium">
                           {wallet.profile?.full_name || "N/A"}
@@ -271,6 +281,15 @@ const WalletsTab = () => {
             </Table>
             </FoldableTable>
           </div>
+        )}
+        {!loading && (
+          <TableRangePagination
+            page={walletsPage}
+            pageSize={TABLE_PAGE_SIZE}
+            total={filteredWallets.length}
+            label="wallets"
+            onPageChange={setWalletsPage}
+          />
         )}
       </CardContent>
 

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Settings as SettingsIcon } from "lucide-react";
 import { HOMEPAGE_CTA_KEYS } from "@/lib/homepageCta";
@@ -227,11 +228,31 @@ const SettingsTab = () => {
                   <Label className="text-sm font-medium">
                     {setting.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                   </Label>
+                  {setting.key === "pricing_section_order" ? (
+                    <p className="text-xs text-muted-foreground">
+                      Choose which pricing section appears first on the Pricing page.
+                    </p>
+                  ) : null}
                 </div>
-                <Input
-                  value={setting.value}
-                  onChange={(e) => handleSettingChange(setting.key, e.target.value)}
-                />
+                {setting.key === "pricing_section_order" ? (
+                  <Select
+                    value={setting.value === "payg_first" ? "payg_first" : "premium_first"}
+                    onValueChange={(value) => handleSettingChange(setting.key, value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="premium_first">Premium Plans first</SelectItem>
+                      <SelectItem value="payg_first">Pay-as-you-go first</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    value={setting.value}
+                    onChange={(e) => handleSettingChange(setting.key, e.target.value)}
+                  />
+                )}
                 <Button
                   onClick={() => updateSetting(setting.key, setting.value)}
                   disabled={saving}

@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TableRangePagination, TABLE_PAGE_SIZE } from "@/components/admin/TableRangePagination";
 import { Users, Search, Loader2, MoreVertical, Pencil, CheckCircle, XCircle, PieChart, Eye, Wallet, ReceiptText, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { formatMoney } from "@/lib/pricing";
 import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
@@ -87,6 +88,7 @@ const UsersTab = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [usersPage, setUsersPage] = useState(1);
   const { toast } = useToast();
 
   // Edit User State
@@ -114,6 +116,8 @@ const UsersTab = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [walletTransactions, setWalletTransactions] = useState<any[]>([]);
   const [walletLoading, setWalletLoading] = useState(false);
+  const [followersPage, setFollowersPage] = useState(1);
+  const [transactionsPage, setTransactionsPage] = useState(1);
   const [platformCreditMap, setPlatformCreditMap] = useState<Record<string, number>>({});
   const [planCreditMap, setPlanCreditMap] = useState<Record<string, number>>({});
 
@@ -128,6 +132,8 @@ const UsersTab = () => {
     setWalletLoading(true);
     setPortfolio(null);
     setFollowers([]);
+    setFollowersPage(1);
+    setTransactionsPage(1);
     setReferralStats(null);
     setWallet(null);
     setWalletTransactions([]);
@@ -180,7 +186,7 @@ const UsersTab = () => {
           .select("*")
           .eq("wallet_id", walletData.id)
           .order("created_at", { ascending: false })
-          .limit(50);
+          .limit(100);
         if (txError) throw txError;
         setWalletTransactions(txData || []);
       } else {
@@ -211,6 +217,7 @@ const UsersTab = () => {
 
       if (error) throw error;
       setUsers(data || []);
+      setUsersPage(1);
 
       const { data: allProfiles, error: profilesError } = await supabase
         .from("profiles")
@@ -316,6 +323,18 @@ const UsersTab = () => {
       user.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  const visibleUsers = filteredUsers.slice(
+    (usersPage - 1) * TABLE_PAGE_SIZE,
+    usersPage * TABLE_PAGE_SIZE,
+  );
+  const visibleFollowers = followers.slice(
+    (followersPage - 1) * TABLE_PAGE_SIZE,
+    followersPage * TABLE_PAGE_SIZE,
+  );
+  const visibleWalletTransactions = walletTransactions.slice(
+    (transactionsPage - 1) * TABLE_PAGE_SIZE,
+    transactionsPage * TABLE_PAGE_SIZE,
+  );
 
   return (
     <Card>
@@ -329,7 +348,10 @@ const UsersTab = () => {
             placeholder="Search users..."
             className="pl-8"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setUsersPage(1);
+            }}
           />
         </div>
       </CardHeader>
@@ -365,7 +387,7 @@ const UsersTab = () => {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredUsers.map((user) => (
+                    visibleUsers.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-medium">
                           {user.full_name || "N/A"}
@@ -437,6 +459,15 @@ const UsersTab = () => {
             </Table>
             </FoldableTable>
           </div>
+        )}
+        {!loading && (
+          <TableRangePagination
+            page={usersPage}
+            pageSize={TABLE_PAGE_SIZE}
+            total={filteredUsers.length}
+            label="users"
+            onPageChange={setUsersPage}
+          />
         )}
 
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -733,7 +764,7 @@ const UsersTab = () => {
                   No wallet transactions yet.
                 </p>
               ) : (
-                <div className="rounded-md border overflow-x-auto max-h-72 overflow-y-auto">
+                <div className="rounded-md border overflow-x-auto">
                   <FoldableTable title="Users Management">
                   <Table>
                       <TableHeader>
@@ -747,7 +778,7 @@ const UsersTab = () => {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {walletTransactions.map((tx) => (
+                        {visibleWalletTransactions.map((tx) => (
                           <TableRow key={tx.id}>
                             <TableCell className="whitespace-nowrap">
                               {new Date(tx.created_at).toLocaleString()}
@@ -781,13 +812,22 @@ const UsersTab = () => {
                   </FoldableTable>
                 </div>
               )}
+              {!walletLoading && walletTransactions.length > 0 && (
+                <TableRangePagination
+                  page={transactionsPage}
+                  pageSize={TABLE_PAGE_SIZE}
+                  total={walletTransactions.length}
+                  label="transactions"
+                  onPageChange={setTransactionsPage}
+                />
+              )}
             </div>
 
             <div className="pt-2">
               <p className="text-sm font-medium mb-2">
                 Followers ({followers.length})
               </p>
-              <div className="rounded-md border overflow-x-auto max-h-64 overflow-y-auto">
+              <div className="rounded-md border overflow-x-auto">
                 <FoldableTable title="Users Management">
                 <Table>
                     <TableHeader>
@@ -807,7 +847,7 @@ const UsersTab = () => {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        followers.map((follower) => (
+                        visibleFollowers.map((follower) => (
                           <TableRow key={follower.id}>
                             <TableCell className="font-medium">{follower.full_name || "N/A"}</TableCell>
                             <TableCell>{follower.email}</TableCell>
@@ -831,6 +871,13 @@ const UsersTab = () => {
                 </Table>
                 </FoldableTable>
               </div>
+              <TableRangePagination
+                page={followersPage}
+                pageSize={TABLE_PAGE_SIZE}
+                total={followers.length}
+                label="followers"
+                onPageChange={setFollowersPage}
+              />
             </div>
           </DialogContent>
         </Dialog>

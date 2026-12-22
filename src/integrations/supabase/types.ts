@@ -164,6 +164,8 @@ export type Database = {
           user_wallet_balance: number | null
           gem_points: number | null
           gfe_wallet_balance: number | null
+          franchise_ad_allowance_ngn_balance: number
+          franchise_ad_allowance_usd_balance: number
           bank_name: string | null
           bank_account_number: string | null
           bank_account_name: string | null
@@ -177,6 +179,8 @@ export type Database = {
           user_wallet_balance?: number | null
           gem_points?: number | null
           gfe_wallet_balance?: number | null
+          franchise_ad_allowance_ngn_balance?: number
+          franchise_ad_allowance_usd_balance?: number
           bank_name?: string | null
           bank_account_number?: string | null
           bank_account_name?: string | null
@@ -190,6 +194,8 @@ export type Database = {
           user_wallet_balance?: number | null
           gem_points?: number | null
           gfe_wallet_balance?: number | null
+          franchise_ad_allowance_ngn_balance?: number
+          franchise_ad_allowance_usd_balance?: number
           bank_name?: string | null
           bank_account_number?: string | null
           bank_account_name?: string | null
