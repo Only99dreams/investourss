@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
 
 interface Notification {
   id: string;
@@ -264,11 +265,11 @@ export function NotificationsSection() {
                               "font-semibold text-foreground",
                               !notification.is_read && "font-bold"
                             )}>
-                              {notification.title}
+                              {stripAmbassadorFromCommission(notification.title)}
                             </h4>
                             {notification.message && (
                               <p className="text-sm text-muted-foreground mt-1">
-                                {notification.message}
+                                {stripAmbassadorFromCommission(notification.message)}
                               </p>
                             )}
                           </div>

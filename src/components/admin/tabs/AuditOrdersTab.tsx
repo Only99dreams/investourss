@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -104,64 +105,66 @@ const AuditOrdersTab = () => {
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[150px]">User</TableHead>
-                    <TableHead className="min-w-[140px]">Pack</TableHead>
-                    <TableHead className="min-w-[70px]">Credits</TableHead>
-                    <TableHead className="min-w-[90px]">Amount</TableHead>
-                    <TableHead className="min-w-[130px]">Reference</TableHead>
-                    <TableHead className="min-w-[80px]">Status</TableHead>
-                    <TableHead className="min-w-[130px]">Created</TableHead>
-                    <TableHead className="min-w-[90px]">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orders.length === 0 ? (
+              <FoldableTable title="Audit Pack Orders">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center h-24">No orders yet.</TableCell>
+                      <TableHead className="min-w-[150px]">User</TableHead>
+                      <TableHead className="min-w-[140px]">Pack</TableHead>
+                      <TableHead className="min-w-[70px]">Credits</TableHead>
+                      <TableHead className="min-w-[90px]">Amount</TableHead>
+                      <TableHead className="min-w-[130px]">Reference</TableHead>
+                      <TableHead className="min-w-[80px]">Status</TableHead>
+                      <TableHead className="min-w-[130px]">Created</TableHead>
+                      <TableHead className="min-w-[90px]">Action</TableHead>
                     </TableRow>
-                  ) : (
-                    orders.map((order) => (
-                      <TableRow key={order.id}>
-                        <TableCell>
-                          <div className="text-sm">{order.user?.full_name || "Unknown"}</div>
-                          <div className="text-xs text-muted-foreground truncate max-w-[140px]">
-                            {order.user?.email}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm">{order.pack_name}</TableCell>
-                        <TableCell className="text-sm">{order.credits}</TableCell>
-                        <TableCell className="text-sm">{formatNaira(order.amount)}</TableCell>
-                        <TableCell className="text-xs font-mono">{order.reference}</TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant(order.status)} className="text-xs capitalize">
-                            {order.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">{format(new Date(order.created_at), 'PPp')}</TableCell>
-                        <TableCell>
-                          {order.status === "pending" && (
-                            <Button
-                              size="sm"
-                              onClick={() => activate(order.id)}
-                              disabled={activatingId === order.id}
-                            >
-                              {activatingId === order.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="w-4 h-4 mr-1" />
-                              )}
-                              Activate
-                            </Button>
-                          )}
-                        </TableCell>
+                  </TableHeader>
+                  <TableBody>
+                    {orders.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center h-24">No orders yet.</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      orders.map((order) => (
+                        <TableRow key={order.id}>
+                          <TableCell>
+                            <div className="text-sm">{order.user?.full_name || "Unknown"}</div>
+                            <div className="text-xs text-muted-foreground truncate max-w-[140px]">
+                              {order.user?.email}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">{order.pack_name}</TableCell>
+                          <TableCell className="text-sm">{order.credits}</TableCell>
+                          <TableCell className="text-sm">{formatNaira(order.amount)}</TableCell>
+                          <TableCell className="text-xs font-mono">{order.reference}</TableCell>
+                          <TableCell>
+                            <Badge variant={statusVariant(order.status)} className="text-xs capitalize">
+                              {order.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs">{format(new Date(order.created_at), 'PPp')}</TableCell>
+                          <TableCell>
+                            {order.status === "pending" && (
+                              <Button
+                                size="sm"
+                                onClick={() => activate(order.id)}
+                                disabled={activatingId === order.id}
+                              >
+                                {activatingId === order.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4 mr-1" />
+                                )}
+                                Activate
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>

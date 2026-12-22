@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -98,67 +99,69 @@ const InvestmentsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Firm</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>ROI</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {investments.length === 0 ? (
+            <FoldableTable title="Investment Opportunities">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No investments found.
-                    </TableCell>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Firm</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>ROI</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ) : (
-                  investments.map((inv) => (
-                    <TableRow key={inv.id}>
-                      <TableCell className="font-medium">{inv.title}</TableCell>
-                      <TableCell>{inv.firm?.firm_name || "N/A"}</TableCell>
-                      <TableCell>{inv.category}</TableCell>
-                      <TableCell>{inv.expected_roi}%</TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusColor(inv.status)}>
-                          {inv.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          {inv.status !== "approved" && inv.status !== "active" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() => handleStatusUpdate(inv.id, "approved")}
-                              title="Approve"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {inv.status !== "rejected" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={() => handleStatusUpdate(inv.id, "rejected")}
-                              title="Reject"
-                            >
-                              <XCircle className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
+                </TableHeader>
+                <TableBody>
+                  {investments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No investments found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    investments.map((inv) => (
+                      <TableRow key={inv.id}>
+                        <TableCell className="font-medium">{inv.title}</TableCell>
+                        <TableCell>{inv.firm?.firm_name || "N/A"}</TableCell>
+                        <TableCell>{inv.category}</TableCell>
+                        <TableCell>{inv.expected_roi}%</TableCell>
+                        <TableCell>
+                          <Badge variant={getStatusColor(inv.status)}>
+                            {inv.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-2">
+                            {inv.status !== "approved" && inv.status !== "active" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                onClick={() => handleStatusUpdate(inv.id, "approved")}
+                                title="Approve"
+                              >
+                                <CheckCircle className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {inv.status !== "rejected" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                onClick={() => handleStatusUpdate(inv.id, "rejected")}
+                                title="Reject"
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

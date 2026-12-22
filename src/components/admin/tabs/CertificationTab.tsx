@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Dialog,
   DialogContent,
@@ -1213,7 +1214,8 @@ const CertificationTab = () => {
                 <p className="py-8 text-center text-muted-foreground">No requests in this view.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <Table>
+                  <FoldableTable title="Certification requests">
+                    <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10">
@@ -1317,7 +1319,8 @@ const CertificationTab = () => {
                         );
                       })}
                     </TableBody>
-                  </Table>
+                    </Table>
+                  </FoldableTable>
                 </div>
               )}
             </CardContent>
@@ -1341,7 +1344,8 @@ const CertificationTab = () => {
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <Table>
+                  <FoldableTable title="Certification courses">
+                    <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Title</TableHead>
@@ -1402,7 +1406,8 @@ const CertificationTab = () => {
                         </TableRow>
                       ))}
                     </TableBody>
-                  </Table>
+                    </Table>
+                  </FoldableTable>
                 </div>
               )}
             </CardContent>

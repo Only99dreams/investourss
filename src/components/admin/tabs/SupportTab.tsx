@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -84,72 +85,74 @@ const SupportTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Issue Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {complaints.length === 0 ? (
+            <FoldableTable title="Support & Complaints">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No complaints found.
-                    </TableCell>
+                    <TableHead>User</TableHead>
+                    <TableHead>Issue Type</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ) : (
-                  complaints.map((complaint) => (
-                    <TableRow key={complaint.id}>
-                      <TableCell className="font-medium">
-                        {complaint.user?.full_name || "N/A"}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {complaint.user?.email}
-                        </span>
-                      </TableCell>
-                      <TableCell className="capitalize">
-                        {complaint.issue_type}
-                      </TableCell>
-                      <TableCell className="max-w-xs truncate">
-                        {complaint.description}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            complaint.status === "resolved"
-                              ? "default"
-                              : "destructive"
-                          }
-                        >
-                          {complaint.status || "Open"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(complaint.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        {complaint.status !== "resolved" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                            onClick={() => handleResolve(complaint.id)}
-                            title="Mark as Resolved"
-                          >
-                            <CheckCircle className="h-4 w-4" />
-                          </Button>
-                        )}
+                </TableHeader>
+                <TableBody>
+                  {complaints.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No complaints found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    complaints.map((complaint) => (
+                      <TableRow key={complaint.id}>
+                        <TableCell className="font-medium">
+                          {complaint.user?.full_name || "N/A"}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {complaint.user?.email}
+                          </span>
+                        </TableCell>
+                        <TableCell className="capitalize">
+                          {complaint.issue_type}
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate">
+                          {complaint.description}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              complaint.status === "resolved"
+                                ? "default"
+                                : "destructive"
+                            }
+                          >
+                            {complaint.status || "Open"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {new Date(complaint.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          {complaint.status !== "resolved" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              onClick={() => handleResolve(complaint.id)}
+                              title="Mark as Resolved"
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

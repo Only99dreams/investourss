@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -155,113 +156,115 @@ const PayoutsTab = () => {
                 </div>
               ) : (
                 <div className="rounded-md border overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>User</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Fee</TableHead>
-                        <TableHead>Wallet Type</TableHead>
-                        <TableHead>Bank Details</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {withdrawalRequests.length === 0 ? (
+                  <FoldableTable title="Withdrawal Requests">
+                    <Table>
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={8} className="text-center h-24">
-                            No withdrawal requests found.
-                          </TableCell>
+                          <TableHead>User</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Fee</TableHead>
+                          <TableHead>Wallet Type</TableHead>
+                          <TableHead>Bank Details</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Actions</TableHead>
                         </TableRow>
-                      ) : (
-                        withdrawalRequests.map((req) => {
-                          const reqCurrency = normaliseCurrency(req.currency);
-                          return (
-                          <TableRow key={req.id}>
-                            <TableCell className="font-medium">
-                              {req.user?.full_name || "N/A"}
-                              <br />
-                              <span className="text-xs text-muted-foreground">
-                                {req.user?.email}
-                              </span>
-                            </TableCell>
-                            <TableCell className="font-bold">
-                              {formatMoney(Number(req.amount ?? 0), reqCurrency)}
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              <p className="font-medium text-muted-foreground">
-                                {formatMoney(Number(req.fee_amount ?? 0), reqCurrency)}
-                              </p>
-                              <p className="text-muted-foreground">
-                                {((req.fee_rate ?? 0) * 100).toFixed(0)}%
-                              </p>
-                            </TableCell>
-                            <TableCell>
-                              {req.wallet_type === "gfe_wallet"
-                                ? "USD Wallet"
-                                : req.wallet_type === "user_wallet"
-                                ? "User Wallet (NGN)"
-                                : req.wallet_type?.replace(/_/g, " ")}
-                            </TableCell>
-                            <TableCell>
-                              <div className="text-xs">
-                                {req.user?.bank_name}
-                                <br />
-                                {req.user?.bank_account_number}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={
-                                  req.status === "approved"
-                                    ? "default"
-                                    : req.status === "pending"
-                                    ? "secondary"
-                                    : "destructive"
-                                }
-                              >
-                                {req.status || "Pending"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              {new Date(req.created_at).toLocaleDateString()}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-2">
-                                {req.status === "pending" && (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                                      onClick={() => setConfirmAction({ id: req.id, status: "approve" })}
-                                      title="Approve"
-                                      disabled={processingId === req.id}
-                                    >
-                                      {processingId === req.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() => setConfirmAction({ id: req.id, status: "reject" })}
-                                      title="Reject"
-                                      disabled={processingId === req.id}
-                                    >
-                                      {processingId === req.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-                                    </Button>
-                                  </>
-                                )}
-                              </div>
+                      </TableHeader>
+                      <TableBody>
+                        {withdrawalRequests.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={8} className="text-center h-24">
+                              No withdrawal requests found.
                             </TableCell>
                           </TableRow>
-                          );
-                        })
-                      )}
-                    </TableBody>
-                  </Table>
+                        ) : (
+                          withdrawalRequests.map((req) => {
+                            const reqCurrency = normaliseCurrency(req.currency);
+                            return (
+                            <TableRow key={req.id}>
+                              <TableCell className="font-medium">
+                                {req.user?.full_name || "N/A"}
+                                <br />
+                                <span className="text-xs text-muted-foreground">
+                                  {req.user?.email}
+                                </span>
+                              </TableCell>
+                              <TableCell className="font-bold">
+                                {formatMoney(Number(req.amount ?? 0), reqCurrency)}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                <p className="font-medium text-muted-foreground">
+                                  {formatMoney(Number(req.fee_amount ?? 0), reqCurrency)}
+                                </p>
+                                <p className="text-muted-foreground">
+                                  {((req.fee_rate ?? 0) * 100).toFixed(0)}%
+                                </p>
+                              </TableCell>
+                              <TableCell>
+                                {req.wallet_type === "gfe_wallet"
+                                  ? "USD Wallet"
+                                  : req.wallet_type === "user_wallet"
+                                  ? "User Wallet (NGN)"
+                                  : req.wallet_type?.replace(/_/g, " ")}
+                              </TableCell>
+                              <TableCell>
+                                <div className="text-xs">
+                                  {req.user?.bank_name}
+                                  <br />
+                                  {req.user?.bank_account_number}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    req.status === "approved"
+                                      ? "default"
+                                      : req.status === "pending"
+                                      ? "secondary"
+                                      : "destructive"
+                                  }
+                                >
+                                  {req.status || "Pending"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {new Date(req.created_at).toLocaleDateString()}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-2">
+                                  {req.status === "pending" && (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                        onClick={() => setConfirmAction({ id: req.id, status: "approve" })}
+                                        title="Approve"
+                                        disabled={processingId === req.id}
+                                      >
+                                        {processingId === req.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        onClick={() => setConfirmAction({ id: req.id, status: "reject" })}
+                                        title="Reject"
+                                        disabled={processingId === req.id}
+                                      >
+                                        {processingId === req.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                                      </Button>
+                                    </>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                            );
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
+                  </FoldableTable>
                 </div>
               )}
             </CardContent>

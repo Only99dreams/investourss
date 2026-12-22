@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Eye, FileText, Sparkles, Download, Crown,
   TrendingUp, Users, Loader2, BarChart3
@@ -154,36 +155,38 @@ const BusinessPlanStatsTab = () => {
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event</TableHead>
-                  <TableHead>User ID</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentEvents.length === 0 ? (
+            <FoldableTable title="Recent Events">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                      No events recorded yet. Events will appear once users interact with the Business Plan Generator.
-                    </TableCell>
+                    <TableHead>Event</TableHead>
+                    <TableHead>User ID</TableHead>
+                    <TableHead>Date</TableHead>
                   </TableRow>
-                ) : (
-                  recentEvents.map((event) => (
-                    <TableRow key={event.id}>
-                      <TableCell className="font-medium">{eventLabel(event.event_type)}</TableCell>
-                      <TableCell className="text-muted-foreground font-mono text-xs">
-                        {event.user_id ? event.user_id.slice(0, 8) + "..." : "—"}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {formatDate(event.created_at)}
+                </TableHeader>
+                <TableBody>
+                  {recentEvents.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                        No events recorded yet. Events will appear once users interact with the Business Plan Generator.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    recentEvents.map((event) => (
+                      <TableRow key={event.id}>
+                        <TableCell className="font-medium">{eventLabel(event.event_type)}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {event.user_id ? event.user_id.slice(0, 8) + "..." : "—"}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {formatDate(event.created_at)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         </CardContent>
       </Card>

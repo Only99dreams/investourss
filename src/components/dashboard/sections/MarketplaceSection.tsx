@@ -99,7 +99,7 @@ export function MarketplaceSection() {
       await saveMarkup(selected.id, Number(priceNgn), Number(priceUsd));
       toast({
         title: "Product added to My Store",
-        description: "The marked-up copy now sits in your personal store. The original price stays on the Marketplace.",
+        description: "The marked-up copy now sits in your personal store. The publisher price stays on the Marketplace.",
       });
       setSelected(null);
     } catch (error) {
@@ -240,8 +240,8 @@ export function MarketplaceSection() {
           <DialogHeader>
             <DialogTitle>Set your markup price</DialogTitle>
             <DialogDescription>
-              A copy of this product moves to My Store at your price. The original
-              product and its price stay on the Marketplace. Your markup profit replaces
+              A copy of this product moves to My Store at your price. The publisher's
+              product and publisher price stay on the Marketplace. Your markup profit replaces
               the {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
             </DialogDescription>
           </DialogHeader>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   AlertTriangle,
   BarChart3,
@@ -361,7 +362,8 @@ const BookmakerAITab = () => {
         </CardHeader>
         <CardContent className="px-0 pb-2 md:px-6">
           <div className="overflow-x-auto">
-            <Table>
+            <FoldableTable title="Recent Transactions">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -399,7 +401,8 @@ const BookmakerAITab = () => {
                   </TableRow>
                 ) : null}
               </TableBody>
-            </Table>
+              </Table>
+            </FoldableTable>
           </div>
         </CardContent>
       </Card>
@@ -411,7 +414,8 @@ const BookmakerAITab = () => {
         </CardHeader>
         <CardContent className="px-0 pb-2 md:px-6">
           <div className="overflow-x-auto">
-            <Table>
+            <FoldableTable title="Recent Book Generations">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -454,7 +458,8 @@ const BookmakerAITab = () => {
                   </TableRow>
                 ) : null}
               </TableBody>
-            </Table>
+              </Table>
+            </FoldableTable>
           </div>
         </CardContent>
       </Card>

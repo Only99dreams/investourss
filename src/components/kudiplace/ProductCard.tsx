@@ -127,12 +127,15 @@ export function ProductCard({
         ) : null}
         <div className="mt-auto space-y-1 pt-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Buyer pays</span>
+            <span className="text-xs text-muted-foreground">
+              {displayPrice === base ? "Publisher price" : "Buyer pays"}
+            </span>
             <span className="text-lg font-bold text-primary">{formatKudiMoney(displayPrice, type)}</span>
           </div>
-          {reseller ? (
+          {displayPrice !== base ? (
             <p className="text-[11px] text-muted-foreground">
-              Your price {formatKudiMoney(salePrice, type)} • original {formatKudiMoney(base, type)}
+              Publisher price {formatKudiMoney(base, type)}
+              {reseller ? ` • Your price ${formatKudiMoney(salePrice, type)}` : ""}
             </p>
           ) : null}
           {ratesError ? (

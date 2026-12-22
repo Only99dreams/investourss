@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -205,77 +206,79 @@ const FeaturedSolutionsTab = () => {
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[40px]">Order</TableHead>
-                    <TableHead className="min-w-[180px]">Title</TableHead>
-                    <TableHead className="min-w-[240px]">Description</TableHead>
-                    <TableHead className="min-w-[120px]">Path</TableHead>
-                    <TableHead className="min-w-[80px]">Badge</TableHead>
-                    <TableHead className="min-w-[70px]">Active</TableHead>
-                    <TableHead className="min-w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.length === 0 ? (
+              <FoldableTable title="Featured Solutions (Homepage)">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center h-24">No featured solutions yet.</TableCell>
+                      <TableHead className="min-w-[40px]">Order</TableHead>
+                      <TableHead className="min-w-[180px]">Title</TableHead>
+                      <TableHead className="min-w-[240px]">Description</TableHead>
+                      <TableHead className="min-w-[120px]">Path</TableHead>
+                      <TableHead className="min-w-[80px]">Badge</TableHead>
+                      <TableHead className="min-w-[70px]">Active</TableHead>
+                      <TableHead className="min-w-[100px]">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    items.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => move(item.id, -1)}>↑</Button>
-                            <span className="text-xs text-muted-foreground">{item.sort_order}</span>
-                            <Button variant="ghost" size="sm" onClick={() => move(item.id, 1)}>↓</Button>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            value={item.title}
-                            onChange={(e) => updateField(item.id, "title", e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            value={item.description}
-                            onChange={(e) => updateField(item.id, "description", e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            value={item.path}
-                            onChange={(e) => updateField(item.id, "path", e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            value={item.badge ?? ""}
-                            onChange={(e) => updateField(item.id, "badge", e.target.value || null)}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Switch
-                            checked={item.is_active}
-                            onCheckedChange={(v) => updateField(item.id, "is_active", v)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="outline" size="sm" onClick={() => save(item)}>
-                            <Save className="w-4 h-4" />
-                          </Button>
-                        </TableCell>
+                  </TableHeader>
+                  <TableBody>
+                    {items.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center h-24">No featured solutions yet.</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      items.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => move(item.id, -1)}>↑</Button>
+                              <span className="text-xs text-muted-foreground">{item.sort_order}</span>
+                              <Button variant="ghost" size="sm" onClick={() => move(item.id, 1)}>↓</Button>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              value={item.title}
+                              onChange={(e) => updateField(item.id, "title", e.target.value)}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              value={item.description}
+                              onChange={(e) => updateField(item.id, "description", e.target.value)}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              value={item.path}
+                              onChange={(e) => updateField(item.id, "path", e.target.value)}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              value={item.badge ?? ""}
+                              onChange={(e) => updateField(item.id, "badge", e.target.value || null)}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Switch
+                              checked={item.is_active}
+                              onCheckedChange={(v) => updateField(item.id, "is_active", v)}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="outline" size="sm" onClick={() => save(item)}>
+                              <Save className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
           )}
           <div className="mt-4">

@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Wallet, Gem, DollarSign, ArrowUpRight, ArrowDownRight, Clock, Building2 } from "lucide-react";
+import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
 import { formatMoney, normaliseCurrency, type Currency } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -465,7 +466,9 @@ export function WalletsSection() {
                           {txAmount > 0 ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div>
-                          <p className="text-sm font-medium">{tx.narration || tx.transaction_type}</p>
+                          <p className="text-sm font-medium">
+                            {stripAmbassadorFromCommission(tx.narration) || tx.transaction_type}
+                          </p>
                           <p className="text-xs text-muted-foreground">{new Date(tx.created_at).toLocaleDateString()}</p>
                         </div>
                       </div>

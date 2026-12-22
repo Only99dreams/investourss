@@ -35,7 +35,7 @@ BEGIN
     RAISE EXCEPTION 'You have already marked up this product. Edit it in My Store instead.';
   END IF;
   IF v_ngn <= v_product.base_price_ngn OR v_usd <= v_product.base_price_usd THEN
-    RAISE EXCEPTION 'Markup price must be higher than the marketplace price in both currencies.';
+    RAISE EXCEPTION 'Markup price must be higher than the publisher price in both currencies.';
   END IF;
 
   PERFORM public.kudiplace_ensure_store(auth.uid());

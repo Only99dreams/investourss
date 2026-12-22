@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   DndContext,
   closestCenter,
@@ -900,38 +901,40 @@ const CommunityTab = () => {
             <p className="text-sm text-muted-foreground">No custom categories yet. Using defaults.</p>
           ) : (
             <div className="rounded-md border overflow-x-auto">
+              <FoldableTable title="Category Management">
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[140px]">Order</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Label</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="min-w-[120px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                    <SortableContext
-                      items={orderedCategories.map((c) => c.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      {orderedCategories.map((cat, index) => (
-                        <SortableCategoryRow
-                          key={cat.id}
-                          category={cat}
-                          position={index + 1}
-                          total={orderedCategories.length}
-                          onMoveUp={() => moveCategory(cat.id, -1)}
-                          onMoveDown={() => moveCategory(cat.id, 1)}
-                          onToggle={() => handleToggleCategory(cat.id, cat.is_active)}
-                          onDelete={() => handleDeleteCategory(cat.id)}
-                        />
-                      ))}
-                    </SortableContext>
-                  </DndContext>
-                </TableBody>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[140px]">Order</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Label</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="min-w-[120px]">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                      <SortableContext
+                        items={orderedCategories.map((c) => c.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {orderedCategories.map((cat, index) => (
+                          <SortableCategoryRow
+                            key={cat.id}
+                            category={cat}
+                            position={index + 1}
+                            total={orderedCategories.length}
+                            onMoveUp={() => moveCategory(cat.id, -1)}
+                            onMoveDown={() => moveCategory(cat.id, 1)}
+                            onToggle={() => handleToggleCategory(cat.id, cat.is_active)}
+                            onDelete={() => handleDeleteCategory(cat.id)}
+                          />
+                        ))}
+                      </SortableContext>
+                    </DndContext>
+                  </TableBody>
               </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>
@@ -973,97 +976,99 @@ const CommunityTab = () => {
 
             return (
               <div className="rounded-md border overflow-x-auto">
+                <FoldableTable title="Post Management">
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Author</TableHead>
-                      <TableHead>Content</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {posts.length === 0 ? (
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={6} className="text-center h-24">No posts found.</TableCell>
+                        <TableHead>Author</TableHead>
+                        <TableHead>Content</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      posts.map((post) => (
-                        <TableRow key={post.id}>
-                          <TableCell className="font-medium">
-                            {post.author?.full_name || "N/A"}
-                            <br />
-                            <span className="text-xs text-muted-foreground">{post.author?.email}</span>
-                          </TableCell>
-                          <TableCell className="max-w-xs truncate">{post.content}</TableCell>
-                          <TableCell className="capitalize">
-                            {changeCategoryPostId === post.id ? (
-                              <div className="flex items-center gap-1">
-                                <Select value={newCategoryValue || post.category} onValueChange={setNewCategoryValue}>
-                                  <SelectTrigger className="h-7 text-xs w-28 max-w-[9rem] min-w-0"><SelectValue /></SelectTrigger>
-                                  <SelectContent>
-                                    {categories.filter(c => c.name !== 'all').map(cat => (
-                                      <SelectItem key={cat.name} value={cat.name}>{cat.label}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <Button size="sm" className="h-7 px-2 text-xs" onClick={() => handleChangeCategory(post.id, newCategoryValue || post.category)}>Save</Button>
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setChangeCategoryPostId(null)}>✕</Button>
-                              </div>
-                            ) : (
-                              <span
-                                className="cursor-pointer hover:text-primary"
-                                onClick={() => { setChangeCategoryPostId(post.id); setNewCategoryValue(post.category); }}
-                                title="Click to change category"
-                              >
-                                {post.category?.replace("_", " ")}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-1">
-                              {post.is_approved ? (
-                                <Badge variant="default">Approved</Badge>
-                              ) : (
-                                <Badge variant="secondary">Pending</Badge>
-                              )}
-                              {post.is_hidden && <Badge variant="destructive">Hidden</Badge>}
-                            </div>
-                          </TableCell>
-                          <TableCell>{new Date(post.created_at).toLocaleDateString()}</TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`h-8 w-8 p-0 ${
-                                  post.is_hidden
-                                    ? "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                                    : "text-gray-600 hover:text-gray-700 hover:bg-gray-50"
-                                }`}
-                                onClick={() => handleToggleHidden(post.id, post.is_hidden)}
-                                title={post.is_hidden ? "Unhide" : "Hide"}
-                              >
-                                {post.is_hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                onClick={() => handleDeletePost(post.id)}
-                                title="Delete"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
+                    </TableHeader>
+                    <TableBody>
+                      {posts.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center h-24">No posts found.</TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
+                      ) : (
+                        posts.map((post) => (
+                          <TableRow key={post.id}>
+                            <TableCell className="font-medium">
+                              {post.author?.full_name || "N/A"}
+                              <br />
+                              <span className="text-xs text-muted-foreground">{post.author?.email}</span>
+                            </TableCell>
+                            <TableCell className="max-w-xs truncate">{post.content}</TableCell>
+                            <TableCell className="capitalize">
+                              {changeCategoryPostId === post.id ? (
+                                <div className="flex items-center gap-1">
+                                  <Select value={newCategoryValue || post.category} onValueChange={setNewCategoryValue}>
+                                    <SelectTrigger className="h-7 text-xs w-28 max-w-[9rem] min-w-0"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                      {categories.filter(c => c.name !== 'all').map(cat => (
+                                        <SelectItem key={cat.name} value={cat.name}>{cat.label}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  <Button size="sm" className="h-7 px-2 text-xs" onClick={() => handleChangeCategory(post.id, newCategoryValue || post.category)}>Save</Button>
+                                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setChangeCategoryPostId(null)}>✕</Button>
+                                </div>
+                              ) : (
+                                <span
+                                  className="cursor-pointer hover:text-primary"
+                                  onClick={() => { setChangeCategoryPostId(post.id); setNewCategoryValue(post.category); }}
+                                  title="Click to change category"
+                                >
+                                  {post.category?.replace("_", " ")}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                {post.is_approved ? (
+                                  <Badge variant="default">Approved</Badge>
+                                ) : (
+                                  <Badge variant="secondary">Pending</Badge>
+                                )}
+                                {post.is_hidden && <Badge variant="destructive">Hidden</Badge>}
+                              </div>
+                            </TableCell>
+                            <TableCell>{new Date(post.created_at).toLocaleDateString()}</TableCell>
+                            <TableCell>
+                              <div className="flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className={`h-8 w-8 p-0 ${
+                                    post.is_hidden
+                                      ? "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                      : "text-gray-600 hover:text-gray-700 hover:bg-gray-50"
+                                  }`}
+                                  onClick={() => handleToggleHidden(post.id, post.is_hidden)}
+                                  title={post.is_hidden ? "Unhide" : "Hide"}
+                                >
+                                  {post.is_hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  onClick={() => handleDeletePost(post.id)}
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
                 </Table>
+                </FoldableTable>
               </div>
             );
           })()}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   DndContext,
   closestCenter,
@@ -613,10 +614,14 @@ const EducationTab = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="category">Category</Label>
+                  <Label htmlFor="category">Category / Video group heading</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Videos with the same category are grouped under this heading in
+                    Education &amp; Mentorship.
+                  </p>
                   <Select value={category} onValueChange={setCategory}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
+                      <SelectValue placeholder="Select category heading" />
                     </SelectTrigger>
                     <SelectContent>
                       {categoryOptions.map((cat) => (
@@ -631,7 +636,7 @@ const EducationTab = () => {
                     <Input
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="New category name"
+                      placeholder="New group heading"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -664,13 +669,16 @@ const EducationTab = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="subcategory">Subcategory</Label>
+                  <Label htmlFor="subcategory">Subcategory (optional subheading)</Label>
                   <Input
                     id="subcategory"
                     value={subcategory}
                     onChange={(e) => setSubcategory(e.target.value)}
                     placeholder="e.g., Beginner"
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Shown as a smaller heading inside the category on the user side.
+                  </p>
                 </div>
               </div>
 
@@ -853,12 +861,13 @@ const EducationTab = () => {
             </p>
           ) : (
             <div className="overflow-x-auto">
-            <Table>
+            <FoldableTable title="All Modules">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="min-w-[140px]">Order</TableHead>
                   <TableHead>Title</TableHead>
-                  <TableHead>Category</TableHead>
+                  <TableHead>Group heading</TableHead>
                   <TableHead>Certification</TableHead>
                   <TableHead>Minimum plan</TableHead>
                   <TableHead>Video</TableHead>
@@ -889,7 +898,8 @@ const EducationTab = () => {
                   </SortableContext>
                 </DndContext>
               </TableBody>
-            </Table>
+              </Table>
+            </FoldableTable>
             </div>
           )}
         </CardContent>

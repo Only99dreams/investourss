@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Search, Loader2, MoreVertical, Pencil, CheckCircle, XCircle, PieChart, Eye, Wallet, ReceiptText, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { formatMoney } from "@/lib/pricing";
+import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -338,100 +340,102 @@ const UsersTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
+            <FoldableTable title="Users Management">
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Referred By</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Access</TableHead>
-                  <TableHead>Platform credits</TableHead>
-                  <TableHead>Subscription ends</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.length === 0 ? (
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center h-24">
-                      No users found.
-                    </TableCell>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Referred By</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Access</TableHead>
+                    <TableHead>Platform credits</TableHead>
+                    <TableHead>Subscription ends</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Joined</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ) : (
-                  filteredUsers.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="font-medium">
-                        {user.full_name || "N/A"}
-                      </TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>
-                        {user.referred_by ? referrerMap[user.referred_by] || "N/A" : "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="capitalize">
-                          {user.assigned_role || "user"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {userTypeLabel(user.user_type)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={isActiveSubscriber(user) ? "default" : "outline"}>
-                          {isActiveSubscriber(user) ? planLabel(user.subscription_type) : "Free"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-medium">
-                          {platformCreditMap[user.id] ?? user.audit_credits ?? 0}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {planCreditMap[user.id] ?? 0} plan
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <ExpiryCell value={user.subscription_expires_at} />
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={user.profile_completed ? "default" : "secondary"}
-                        >
-                          {user.profile_completed ? "Active" : "Incomplete"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => handleEditUser(user)}>
-                              <Pencil className="mr-2 h-4 w-4" />
-                              Edit User
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => handleViewDetails(user)}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              Referral, Followers & FHA Details
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={11} className="text-center h-24">
+                        No users found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
+                  ) : (
+                    filteredUsers.map((user) => (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-medium">
+                          {user.full_name || "N/A"}
+                        </TableCell>
+                        <TableCell>{user.email}</TableCell>
+                        <TableCell>
+                          {user.referred_by ? referrerMap[user.referred_by] || "N/A" : "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">
+                            {user.assigned_role || "user"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {userTypeLabel(user.user_type)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={isActiveSubscriber(user) ? "default" : "outline"}>
+                            {isActiveSubscriber(user) ? planLabel(user.subscription_type) : "Free"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-medium">
+                            {platformCreditMap[user.id] ?? user.audit_credits ?? 0}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {planCreditMap[user.id] ?? 0} plan
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <ExpiryCell value={user.subscription_expires_at} />
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={user.profile_completed ? "default" : "secondary"}
+                          >
+                            {user.profile_completed ? "Active" : "Incomplete"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {new Date(user.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <span className="sr-only">Open menu</span>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuItem onClick={() => handleEditUser(user)}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit User
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => handleViewDetails(user)}>
+                                <Eye className="mr-2 h-4 w-4" />
+                                Referral, Followers & FHA Details
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
             </Table>
+            </FoldableTable>
           </div>
         )}
 
@@ -730,46 +734,51 @@ const UsersTab = () => {
                 </p>
               ) : (
                 <div className="rounded-md border overflow-x-auto max-h-72 overflow-y-auto">
+                  <FoldableTable title="Users Management">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Narration</TableHead>
-                        <TableHead>Source</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {walletTransactions.map((tx) => (
-                        <TableRow key={tx.id}>
-                          <TableCell className="whitespace-nowrap">
-                            {new Date(tx.created_at).toLocaleString()}
-                          </TableCell>
-                          <TableCell className="capitalize">
-                            <div className="flex items-center gap-2">
-                              {tx.transaction_type === "credit" ? (
-                                <ArrowDownCircle className="h-4 w-4 text-emerald-500" />
-                              ) : (
-                                <ArrowUpCircle className="h-4 w-4 text-amber-500" />
-                              )}
-                              {tx.transaction_type}
-                            </div>
-                          </TableCell>
-                          <TableCell className="max-w-[320px] truncate" title={tx.narration || ""}>
-                            {tx.narration || "—"}
-                          </TableCell>
-                          <TableCell className="capitalize">{tx.source || "—"}</TableCell>
-                          <TableCell className="capitalize">{tx.status || "completed"}</TableCell>
-                          <TableCell className="text-right font-medium">
-                            {tx.transaction_type === "credit" ? "+" : "-"}
-                            {formatNaira(tx.amount)}
-                          </TableCell>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Narration</TableHead>
+                          <TableHead>Source</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Amount</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
+                      </TableHeader>
+                      <TableBody>
+                        {walletTransactions.map((tx) => (
+                          <TableRow key={tx.id}>
+                            <TableCell className="whitespace-nowrap">
+                              {new Date(tx.created_at).toLocaleString()}
+                            </TableCell>
+                            <TableCell className="capitalize">
+                              <div className="flex items-center gap-2">
+                                {tx.transaction_type === "credit" ? (
+                                  <ArrowDownCircle className="h-4 w-4 text-emerald-500" />
+                                ) : (
+                                  <ArrowUpCircle className="h-4 w-4 text-amber-500" />
+                                )}
+                                {tx.transaction_type}
+                              </div>
+                            </TableCell>
+                            <TableCell
+                              className="max-w-[320px] truncate"
+                              title={stripAmbassadorFromCommission(tx.narration) || ""}
+                            >
+                              {stripAmbassadorFromCommission(tx.narration) || "—"}
+                            </TableCell>
+                            <TableCell className="capitalize">{tx.source || "—"}</TableCell>
+                            <TableCell className="capitalize">{tx.status || "completed"}</TableCell>
+                            <TableCell className="text-right font-medium">
+                              {tx.transaction_type === "credit" ? "+" : "-"}
+                              {formatNaira(tx.amount)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
                   </Table>
+                  </FoldableTable>
                 </div>
               )}
             </div>
@@ -779,46 +788,48 @@ const UsersTab = () => {
                 Followers ({followers.length})
               </p>
               <div className="rounded-md border overflow-x-auto max-h-64 overflow-y-auto">
+                <FoldableTable title="Users Management">
                 <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Access</TableHead>
-                      <TableHead>Joined</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {followers.length === 0 ? (
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center h-16">
-                          No followers yet.
-                        </TableCell>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Access</TableHead>
+                        <TableHead>Joined</TableHead>
                       </TableRow>
-                    ) : (
-                      followers.map((follower) => (
-                        <TableRow key={follower.id}>
-                          <TableCell className="font-medium">{follower.full_name || "N/A"}</TableCell>
-                          <TableCell>{follower.email}</TableCell>
-                          <TableCell>{userTypeLabel(follower.user_type)}</TableCell>
-                          <TableCell>
-                            <Badge variant={isActiveSubscriber(follower) ? "default" : "outline"}>
-                              {isActiveSubscriber(follower)
-                                ? `${planLabel(follower.subscription_type)}${
-                                    follower.subscription_expires_at
-                                      ? ` · ${new Date(follower.subscription_expires_at).toLocaleDateString()}`
-                                      : ""
-                                  }`
-                                : "Free"}
-                            </Badge>
+                    </TableHeader>
+                    <TableBody>
+                      {followers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center h-16">
+                            No followers yet.
                           </TableCell>
-                          <TableCell>{new Date(follower.created_at).toLocaleDateString()}</TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
+                      ) : (
+                        followers.map((follower) => (
+                          <TableRow key={follower.id}>
+                            <TableCell className="font-medium">{follower.full_name || "N/A"}</TableCell>
+                            <TableCell>{follower.email}</TableCell>
+                            <TableCell>{userTypeLabel(follower.user_type)}</TableCell>
+                            <TableCell>
+                              <Badge variant={isActiveSubscriber(follower) ? "default" : "outline"}>
+                                {isActiveSubscriber(follower)
+                                  ? `${planLabel(follower.subscription_type)}${
+                                      follower.subscription_expires_at
+                                        ? ` · ${new Date(follower.subscription_expires_at).toLocaleDateString()}`
+                                        : ""
+                                    }`
+                                  : "Free"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{new Date(follower.created_at).toLocaleDateString()}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
                 </Table>
+                </FoldableTable>
               </div>
             </div>
           </DialogContent>

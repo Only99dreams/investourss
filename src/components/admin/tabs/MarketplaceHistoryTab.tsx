@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { listMarketplaceHistory, type MarketplaceHistoryRow } from "@/lib/kudiplaceApi";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 
 const actionLabel = (action: string) =>
   action
@@ -88,7 +89,8 @@ export default function MarketplaceHistoryTab() {
             <p className="py-10 text-center text-sm text-muted-foreground">No history yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <FoldableTable title="All Actions ()">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>When</TableHead>
@@ -117,7 +119,8 @@ export default function MarketplaceHistoryTab() {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+                </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -87,79 +88,81 @@ const FirmsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Firm Name</TableHead>
-                  <TableHead>Sector</TableHead>
-                  <TableHead>Contact Person</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {firms.length === 0 ? (
+            <FoldableTable title="Firms Management">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No firms found.
-                    </TableCell>
+                    <TableHead>Firm Name</TableHead>
+                    <TableHead>Sector</TableHead>
+                    <TableHead>Contact Person</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Joined</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ) : (
-                  firms.map((firm) => (
-                    <TableRow key={firm.id}>
-                      <TableCell className="font-medium">
-                        {firm.firm_name}
-                      </TableCell>
-                      <TableCell>{firm.sector || "N/A"}</TableCell>
-                      <TableCell>
-                        {firm.contact_person_name}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {firm.contact_email}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={firm.is_verified ? "default" : "secondary"}
-                        >
-                          {firm.is_verified ? "Verified" : "Pending"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(firm.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          {!firm.is_verified && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() => handleVerify(firm.id)}
-                              title="Verify Firm"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {firm.license_document_url && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 w-8 p-0"
-                              onClick={() => window.open(firm.license_document_url, '_blank')}
-                              title="View License"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
+                </TableHeader>
+                <TableBody>
+                  {firms.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No firms found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    firms.map((firm) => (
+                      <TableRow key={firm.id}>
+                        <TableCell className="font-medium">
+                          {firm.firm_name}
+                        </TableCell>
+                        <TableCell>{firm.sector || "N/A"}</TableCell>
+                        <TableCell>
+                          {firm.contact_person_name}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {firm.contact_email}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={firm.is_verified ? "default" : "secondary"}
+                          >
+                            {firm.is_verified ? "Verified" : "Pending"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {new Date(firm.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-2">
+                            {!firm.is_verified && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                onClick={() => handleVerify(firm.id)}
+                                title="Verify Firm"
+                              >
+                                <CheckCircle className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {firm.license_document_url && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 w-8 p-0"
+                                onClick={() => window.open(firm.license_document_url, '_blank')}
+                                title="View License"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

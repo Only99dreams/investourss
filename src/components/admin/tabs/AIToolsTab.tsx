@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -69,64 +70,66 @@ const AIToolsTab = () => {
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[150px]">User</TableHead>
-                    <TableHead className="min-w-[100px]">Type</TableHead>
-                    <TableHead className="min-w-[200px]">Query</TableHead>
-                    <TableHead className="min-w-[150px]">Result</TableHead>
-                    <TableHead className="min-w-[80px]">Status</TableHead>
-                    <TableHead className="min-w-[120px]">Date</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {logs.length === 0 ? (
+              <FoldableTable title="AI Tool Usage Logs">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center h-24 text-sm md:text-base">
-                        No logs found.
-                      </TableCell>
+                      <TableHead className="min-w-[150px]">User</TableHead>
+                      <TableHead className="min-w-[100px]">Type</TableHead>
+                      <TableHead className="min-w-[200px]">Query</TableHead>
+                      <TableHead className="min-w-[150px]">Result</TableHead>
+                      <TableHead className="min-w-[80px]">Status</TableHead>
+                      <TableHead className="min-w-[120px]">Date</TableHead>
                     </TableRow>
-                  ) : (
-                    logs.map((log) => (
-                      <TableRow key={log.id}>
-                        <TableCell className="font-medium">
-                          <div className="text-sm md:text-base">
-                            {log.user?.full_name || "Anonymous"}
-                          </div>
-                          <div className="text-xs text-muted-foreground truncate max-w-[140px]">
-                            {log.user?.email}
-                          </div>
-                        </TableCell>
-                        <TableCell className="capitalize text-sm">
-                          {log.search_type}
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <div className="truncate text-sm" title={log.query}>
-                            {log.query}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <div className="truncate text-sm">
-                            {log.result || "N/A"}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={log.success ? "default" : "destructive"}
-                            className="text-xs"
-                          >
-                            {log.success ? "Success" : "Failed"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs md:text-sm">
-                          {format(new Date(log.created_at), 'PPp')}
+                  </TableHeader>
+                  <TableBody>
+                    {logs.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center h-24 text-sm md:text-base">
+                          No logs found.
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      logs.map((log) => (
+                        <TableRow key={log.id}>
+                          <TableCell className="font-medium">
+                            <div className="text-sm md:text-base">
+                              {log.user?.full_name || "Anonymous"}
+                            </div>
+                            <div className="text-xs text-muted-foreground truncate max-w-[140px]">
+                              {log.user?.email}
+                            </div>
+                          </TableCell>
+                          <TableCell className="capitalize text-sm">
+                            {log.search_type}
+                          </TableCell>
+                          <TableCell className="max-w-xs">
+                            <div className="truncate text-sm" title={log.query}>
+                              {log.query}
+                            </div>
+                          </TableCell>
+                          <TableCell className="max-w-xs">
+                            <div className="truncate text-sm">
+                              {log.result || "N/A"}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={log.success ? "default" : "destructive"}
+                              className="text-xs"
+                            >
+                              {log.success ? "Success" : "Failed"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs md:text-sm">
+                            {format(new Date(log.created_at), 'PPp')}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>

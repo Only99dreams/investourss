@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -131,85 +132,87 @@ const AuditPacksTab = () => {
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[160px]">Name</TableHead>
-                    <TableHead className="min-w-[80px]">Credits</TableHead>
-                    <TableHead className="min-w-[90px]">Price (₦)</TableHead>
-                    <TableHead className="min-w-[80px]">Days</TableHead>
-                    <TableHead className="min-w-[70px]">Order</TableHead>
-                    <TableHead className="min-w-[70px]">Active</TableHead>
-                    <TableHead className="min-w-[120px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {packs.length === 0 ? (
+              <FoldableTable title="Platform Credit Packs">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center h-24">No packs yet.</TableCell>
+                      <TableHead className="min-w-[160px]">Name</TableHead>
+                      <TableHead className="min-w-[80px]">Credits</TableHead>
+                      <TableHead className="min-w-[90px]">Price (₦)</TableHead>
+                      <TableHead className="min-w-[80px]">Days</TableHead>
+                      <TableHead className="min-w-[70px]">Order</TableHead>
+                      <TableHead className="min-w-[70px]">Active</TableHead>
+                      <TableHead className="min-w-[120px]">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    packs.map((pack) => (
-                      <TableRow key={pack.id}>
-                        <TableCell>
-                          <Input
-                            value={pack.name}
-                            onChange={(e) => updateField(pack.id, "name", e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            value={pack.credits}
-                            onChange={(e) => updateField(pack.id, "credits", Number(e.target.value))}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            value={pack.price}
-                            onChange={(e) => updateField(pack.id, "price", Number(e.target.value))}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            value={pack.validity_days}
-                            onChange={(e) => updateField(pack.id, "validity_days", Number(e.target.value))}
-                            className="h-8 text-sm"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => movePack(pack.id, -1)}>↑</Button>
-                            <span className="text-xs text-muted-foreground">{pack.sort_order}</span>
-                            <Button variant="ghost" size="sm" onClick={() => movePack(pack.id, 1)}>↓</Button>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Switch
-                            checked={pack.is_active}
-                            onCheckedChange={(v) => updateField(pack.id, "is_active", v)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => savePack(pack)}>
-                              <Save className="w-4 h-4" />
-                            </Button>
-                            <Button variant="destructive" size="sm" onClick={() => deletePack(pack.id)}>
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
+                  </TableHeader>
+                  <TableBody>
+                    {packs.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center h-24">No packs yet.</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      packs.map((pack) => (
+                        <TableRow key={pack.id}>
+                          <TableCell>
+                            <Input
+                              value={pack.name}
+                              onChange={(e) => updateField(pack.id, "name", e.target.value)}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              value={pack.credits}
+                              onChange={(e) => updateField(pack.id, "credits", Number(e.target.value))}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              value={pack.price}
+                              onChange={(e) => updateField(pack.id, "price", Number(e.target.value))}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              value={pack.validity_days}
+                              onChange={(e) => updateField(pack.id, "validity_days", Number(e.target.value))}
+                              className="h-8 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => movePack(pack.id, -1)}>↑</Button>
+                              <span className="text-xs text-muted-foreground">{pack.sort_order}</span>
+                              <Button variant="ghost" size="sm" onClick={() => movePack(pack.id, 1)}>↓</Button>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Switch
+                              checked={pack.is_active}
+                              onCheckedChange={(v) => updateField(pack.id, "is_active", v)}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Button variant="outline" size="sm" onClick={() => savePack(pack)}>
+                                <Save className="w-4 h-4" />
+                              </Button>
+                              <Button variant="destructive" size="sm" onClick={() => deletePack(pack.id)}>
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>

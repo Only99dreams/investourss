@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -54,54 +55,56 @@ const MessagesTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Sender</TableHead>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Recipient Team</TableHead>
-                  <TableHead>Content</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {messages.length === 0 ? (
+            <FoldableTable title="Messages">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No messages found.
-                    </TableCell>
+                    <TableHead>Sender</TableHead>
+                    <TableHead>Subject</TableHead>
+                    <TableHead>Recipient Team</TableHead>
+                    <TableHead>Content</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
-                ) : (
-                  messages.map((msg) => (
-                    <TableRow key={msg.id}>
-                      <TableCell className="font-medium">
-                        {msg.sender?.full_name || "N/A"}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {msg.sender?.email}
-                        </span>
-                      </TableCell>
-                      <TableCell>{msg.subject}</TableCell>
-                      <TableCell className="capitalize">
-                        {msg.recipient_team || "N/A"}
-                      </TableCell>
-                      <TableCell className="max-w-xs truncate">
-                        {msg.content}
-                      </TableCell>
-                      <TableCell>
-                        {new Date(msg.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={msg.is_read ? "secondary" : "default"}>
-                          {msg.is_read ? "Read" : "Unread"}
-                        </Badge>
+                </TableHeader>
+                <TableBody>
+                  {messages.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No messages found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    messages.map((msg) => (
+                      <TableRow key={msg.id}>
+                        <TableCell className="font-medium">
+                          {msg.sender?.full_name || "N/A"}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {msg.sender?.email}
+                          </span>
+                        </TableCell>
+                        <TableCell>{msg.subject}</TableCell>
+                        <TableCell className="capitalize">
+                          {msg.recipient_team || "N/A"}
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate">
+                          {msg.content}
+                        </TableCell>
+                        <TableCell>
+                          {new Date(msg.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={msg.is_read ? "secondary" : "default"}>
+                            {msg.is_read ? "Read" : "Unread"}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

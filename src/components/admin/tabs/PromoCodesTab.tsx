@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Tag, Plus, Copy, Eye, EyeOff, Clock, CheckCircle, XCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 
 interface PromoCode {
   id: string;
@@ -564,7 +565,8 @@ export default function PromoCodesTab() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-            <Table>
+            <FoldableTable title="All Promo Codes">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Code</TableHead>
@@ -660,7 +662,8 @@ export default function PromoCodesTab() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+            </FoldableTable>
             </div>
           )}
         </CardContent>
@@ -690,7 +693,8 @@ export default function PromoCodesTab() {
             <div className="py-8 text-center text-muted-foreground">No promo code uses match your search.</div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <FoldableTable title="Promo Code Users">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Code</TableHead>
@@ -716,7 +720,8 @@ export default function PromoCodesTab() {
                       );
                     })}
                 </TableBody>
-              </Table>
+                </Table>
+              </FoldableTable>
               {usageCode && (
                 <div className="mt-3 flex justify-end">
                   <Button variant="outline" size="sm" onClick={() => setUsageCode(null)}>
@@ -736,7 +741,8 @@ export default function PromoCodesTab() {
             <DialogDescription>{usageCode?.campaign_name}</DialogDescription>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
-            <Table>
+            <FoldableTable title="Promo Code Users">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>User</TableHead>
@@ -759,7 +765,8 @@ export default function PromoCodesTab() {
                     </TableRow>
                   ))}
               </TableBody>
-            </Table>
+              </Table>
+            </FoldableTable>
             {filteredPromoUses.filter((u) => u.promo_code_id === usageCode?.id).length === 0 && (
               <p className="py-6 text-center text-sm text-muted-foreground">No usage matches this search.</p>
             )}

@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Dialog,
   DialogContent,
@@ -292,44 +293,46 @@ export default function MarketplaceAdminTab() {
             <p className="py-8 text-center text-sm text-muted-foreground">No orders yet.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Buyer</TableHead>
-                    <TableHead>Owner</TableHead>
-                    <TableHead>Promoter</TableHead>
-                    <TableHead className="text-right">Base</TableHead>
-                    <TableHead className="text-right">Platform</TableHead>
-                    <TableHead className="text-right">Promoter</TableHead>
-                    <TableHead className="text-right">VAT</TableHead>
-                    <TableHead className="text-right">Final</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orders.map((o) => (
-                    <TableRow key={o.id}>
-                      <TableCell>{new Date(o.created_at).toLocaleDateString()}</TableCell>
-                      <TableCell className="font-mono text-xs">{o.reference}</TableCell>
-                      <TableCell className="capitalize">{o.sale_type}</TableCell>
-                      <TableCell>{nameOf(o.buyer_id)}</TableCell>
-                      <TableCell>{nameOf(o.owner_id)}</TableCell>
-                      <TableCell>{nameOf(o.promoter_id)}</TableCell>
-                      <TableCell className="text-right">{formatKudiMoney(o.base_price, o.currency)}</TableCell>
-                      <TableCell className="text-right">{formatKudiMoney(o.platform_fee, o.currency)}</TableCell>
-                      <TableCell className="text-right">{formatKudiMoney(o.promoter_commission, o.currency)}</TableCell>
-                      <TableCell className="text-right">{formatKudiMoney(o.vat_amount, o.currency)}</TableCell>
-                      <TableCell className="text-right font-medium">{formatKudiMoney(o.final_price, o.currency)}</TableCell>
-                      <TableCell>
-                        <Badge variant={o.status === "paid" ? "secondary" : "outline"}>{o.status}</Badge>
-                      </TableCell>
+              <FoldableTable title="Marketplace Orders">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Buyer</TableHead>
+                      <TableHead>Owner</TableHead>
+                      <TableHead>Promoter</TableHead>
+                      <TableHead className="text-right">Publisher price</TableHead>
+                      <TableHead className="text-right">Platform</TableHead>
+                      <TableHead className="text-right">Promoter</TableHead>
+                      <TableHead className="text-right">VAT</TableHead>
+                      <TableHead className="text-right">Final</TableHead>
+                      <TableHead>Status</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {orders.map((o) => (
+                      <TableRow key={o.id}>
+                        <TableCell>{new Date(o.created_at).toLocaleDateString()}</TableCell>
+                        <TableCell className="font-mono text-xs">{o.reference}</TableCell>
+                        <TableCell className="capitalize">{o.sale_type}</TableCell>
+                        <TableCell>{nameOf(o.buyer_id)}</TableCell>
+                        <TableCell>{nameOf(o.owner_id)}</TableCell>
+                        <TableCell>{nameOf(o.promoter_id)}</TableCell>
+                        <TableCell className="text-right">{formatKudiMoney(o.base_price, o.currency)}</TableCell>
+                        <TableCell className="text-right">{formatKudiMoney(o.platform_fee, o.currency)}</TableCell>
+                        <TableCell className="text-right">{formatKudiMoney(o.promoter_commission, o.currency)}</TableCell>
+                        <TableCell className="text-right">{formatKudiMoney(o.vat_amount, o.currency)}</TableCell>
+                        <TableCell className="text-right font-medium">{formatKudiMoney(o.final_price, o.currency)}</TableCell>
+                        <TableCell>
+                          <Badge variant={o.status === "paid" ? "secondary" : "outline"}>{o.status}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
           )}
         </CardContent>
@@ -347,69 +350,71 @@ export default function MarketplaceAdminTab() {
               <p className="py-6 text-center text-sm text-muted-foreground">No products published.</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead>Owner</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Price (₦)</TableHead>
-                      <TableHead className="text-right">Price ($)</TableHead>
-                      <TableHead className="text-right">Sold</TableHead>
-                      <TableHead className="text-right">Revenue</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {products.map((p) => {
-                      const sold = orders.filter((o) => o.product_id === p.id && o.status === "paid");
-                      const revenue = sold.reduce((sum, o) => sum + Number(o.base_price ?? 0), 0);
-                      const busy = moderatingId === p.id;
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell className="max-w-[180px] truncate font-medium">{p.title}</TableCell>
-                          <TableCell>{p.owner_name ?? nameOf(p.owner_id)}</TableCell>
-                          <TableCell>{productTypeLabel(p.product_type)}</TableCell>
-                          <TableCell className="text-right">{formatKudiMoney(p.base_price_ngn, "NGN")}</TableCell>
-                          <TableCell className="text-right">{formatKudiMoney(p.base_price_usd, "USD")}</TableCell>
-                          <TableCell className="text-right">{sold.length}</TableCell>
-                          <TableCell className="text-right">{revenue.toLocaleString()}</TableCell>
-                          <TableCell>
-                            <Badge variant={p.is_published ? "secondary" : "outline"}>
-                              {p.is_published ? "Live" : "Hidden"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={busy}
-                                onClick={() => void handleToggleVisibility(p)}
-                                title={p.is_published ? "Hide product" : "Unhide product"}
-                              >
-                                {p.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                                <span className="ml-1">{p.is_published ? "Hide" : "Unhide"}</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                disabled={busy}
-                                onClick={() => setConfirmDelete(p)}
-                                title="Delete product"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                <FoldableTable title="Products & Store Analytics">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product</TableHead>
+                        <TableHead>Owner</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Publisher price (₦)</TableHead>
+                        <TableHead className="text-right">Publisher price ($)</TableHead>
+                        <TableHead className="text-right">Sold</TableHead>
+                        <TableHead className="text-right">Revenue</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {products.map((p) => {
+                        const sold = orders.filter((o) => o.product_id === p.id && o.status === "paid");
+                        const revenue = sold.reduce((sum, o) => sum + Number(o.base_price ?? 0), 0);
+                        const busy = moderatingId === p.id;
+                        return (
+                          <TableRow key={p.id}>
+                            <TableCell className="max-w-[180px] truncate font-medium">{p.title}</TableCell>
+                            <TableCell>{p.owner_name ?? nameOf(p.owner_id)}</TableCell>
+                            <TableCell>{productTypeLabel(p.product_type)}</TableCell>
+                            <TableCell className="text-right">{formatKudiMoney(p.base_price_ngn, "NGN")}</TableCell>
+                            <TableCell className="text-right">{formatKudiMoney(p.base_price_usd, "USD")}</TableCell>
+                            <TableCell className="text-right">{sold.length}</TableCell>
+                            <TableCell className="text-right">{revenue.toLocaleString()}</TableCell>
+                            <TableCell>
+                              <Badge variant={p.is_published ? "secondary" : "outline"}>
+                                {p.is_published ? "Live" : "Hidden"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={busy}
+                                  onClick={() => void handleToggleVisibility(p)}
+                                  title={p.is_published ? "Hide product" : "Unhide product"}
+                                >
+                                  {p.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                                  <span className="ml-1">{p.is_published ? "Hide" : "Unhide"}</span>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  disabled={busy}
+                                  onClick={() => setConfirmDelete(p)}
+                                  title="Delete product"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </FoldableTable>
               </div>
             )}
           </CardContent>
@@ -426,40 +431,42 @@ export default function MarketplaceAdminTab() {
               <p className="py-6 text-center text-sm text-muted-foreground">No franchise plans yet.</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Plan</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Paid</TableHead>
-                      <TableHead className="text-right">Monthly Ad</TableHead>
-                      <TableHead>Ad paid through</TableHead>
-                      <TableHead>Expires</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {franchises.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell>{nameOf(f.user_id)}</TableCell>
-                        <TableCell>{f.plan_name}</TableCell>
-                        <TableCell>
-                          <Badge variant={f.status === "active" ? "secondary" : "outline"}>{f.status}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">{formatKudiMoney(f.payable_amount, f.currency)}</TableCell>
-                        <TableCell className="text-right">{formatKudiMoney(f.monthly_ad_allowance, f.currency)}</TableCell>
-                        <TableCell>
-                          {f.ad_allowance_paid_through
-                            ? new Date(f.ad_allowance_paid_through).toLocaleDateString()
-                            : "—"}
-                        </TableCell>
-                        <TableCell>
-                          {f.expires_at ? new Date(f.expires_at).toLocaleDateString() : "—"}
-                        </TableCell>
+                <FoldableTable title="Franchisees">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>User</TableHead>
+                        <TableHead>Plan</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Paid</TableHead>
+                        <TableHead className="text-right">Monthly Ad</TableHead>
+                        <TableHead>Ad paid through</TableHead>
+                        <TableHead>Expires</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {franchises.map((f) => (
+                        <TableRow key={f.id}>
+                          <TableCell>{nameOf(f.user_id)}</TableCell>
+                          <TableCell>{f.plan_name}</TableCell>
+                          <TableCell>
+                            <Badge variant={f.status === "active" ? "secondary" : "outline"}>{f.status}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right">{formatKudiMoney(f.payable_amount, f.currency)}</TableCell>
+                          <TableCell className="text-right">{formatKudiMoney(f.monthly_ad_allowance, f.currency)}</TableCell>
+                          <TableCell>
+                            {f.ad_allowance_paid_through
+                              ? new Date(f.ad_allowance_paid_through).toLocaleDateString()
+                              : "—"}
+                          </TableCell>
+                          <TableCell>
+                            {f.expires_at ? new Date(f.expires_at).toLocaleDateString() : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </FoldableTable>
               </div>
             )}
           </CardContent>

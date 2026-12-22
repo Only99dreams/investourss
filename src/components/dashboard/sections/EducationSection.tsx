@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,6 +45,7 @@ interface Module {
   video_url: string | null;
   thumbnail_url: string | null;
   category: string | null;
+  subcategory?: string | null;
   tier_required: string;
   certification_course_id?: string | null;
   education_module_categories?: EducationModuleCategory[];
@@ -57,6 +58,19 @@ interface UserProgress {
   completed_at?: string;
 }
 
+/** Category heading set by admins; falls back to the CMS category join. */
+function getCategoryHeading(module: Module): string {
+  return (
+    module.category?.trim() ||
+    module.education_module_categories?.[0]?.content_categories?.name?.trim() ||
+    "General Videos"
+  );
+}
+
+function getSubcategoryHeading(module: Module): string {
+  return module.subcategory?.trim() || "";
+}
+
 export function EducationSection() {
   const { user, profile, isAdmin } = useAuth();
   const [searchParams] = useSearchParams();
@@ -64,6 +78,7 @@ export function EducationSection() {
   const [progress, setProgress] = useState<UserProgress[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedModule, setSelectedModule] = useState<Module | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string>("all");
   const [isVideoOpen, setIsVideoOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(true);
   const [franchisePrivilege, setFranchisePrivilege] = useState<{
@@ -435,15 +450,70 @@ export function EducationSection() {
     setSelectedModule(null);
   };
 
-  const inProgressModules = modules.filter(m => {
+  const categoryHeadings = useMemo(() => {
+    const seen = new Set<string>();
+    modules.forEach((m) => seen.add(getCategoryHeading(m)));
+    return Array.from(seen);
+  }, [modules]);
+
+  const visibleModules = useMemo(
+    () =>
+      activeCategory === "all"
+        ? modules
+        : modules.filter((m) => getCategoryHeading(m) === activeCategory),
+    [modules, activeCategory],
+  );
+
+  const inProgressModules = visibleModules.filter(m => {
     const prog = getModuleProgress(m.id);
     return prog && !prog.completed;
   });
 
-  const completedModules = modules.filter(m => {
+  const completedModules = visibleModules.filter(m => {
     const prog = getModuleProgress(m.id);
     return prog?.completed;
   });
+
+  /** Group modules under the admin-defined category heading, with optional subheadings. */
+  const renderGroupedModules = (list: Module[]) => {
+    const groups = new Map<string, Module[]>();
+    list.forEach((module) => {
+      const heading = getCategoryHeading(module);
+      const existing = groups.get(heading) ?? [];
+      existing.push(module);
+      groups.set(heading, existing);
+    });
+
+    let cardIndex = 0;
+    return Array.from(groups.entries()).map(([heading, groupModules]) => {
+      const subgroups = new Map<string, Module[]>();
+      groupModules.forEach((module) => {
+        const sub = getSubcategoryHeading(module);
+        const existing = subgroups.get(sub) ?? [];
+        existing.push(module);
+        subgroups.set(sub, existing);
+      });
+
+      return (
+        <section key={heading} className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 border-b pb-2">
+            <h3 className="text-lg font-semibold text-foreground">{heading}</h3>
+            <Badge variant="secondary" className="text-xs">
+              {groupModules.length} {groupModules.length === 1 ? "video" : "videos"}
+            </Badge>
+          </div>
+          {Array.from(subgroups.entries()).map(([sub, subModules]) => (
+            <div key={sub || "main"} className="space-y-3">
+              {sub ? <h4 className="text-sm font-semibold text-muted-foreground">{sub}</h4> : null}
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {subModules.map((module) => renderModuleCard(module, cardIndex++))}
+              </div>
+            </div>
+          ))}
+        </section>
+      );
+    });
+  };
 
   const ShareButton = ({ module }: { module: Module }) => (
     <DropdownMenu>
@@ -618,18 +688,37 @@ export function EducationSection() {
         <GraduationCap className="h-5 w-5 text-primary" />
         <h3 className="text-xl font-semibold">All Video Modules</h3>
       </div>
+      {categoryHeadings.length > 1 && (
+        <div className="flex flex-wrap gap-2" aria-label="Filter videos by category">
+          <Button
+            size="sm"
+            variant={activeCategory === "all" ? "default" : "outline"}
+            onClick={() => setActiveCategory("all")}
+          >
+            All Categories ({modules.length})
+          </Button>
+          {categoryHeadings.map((heading) => (
+            <Button
+              key={heading}
+              size="sm"
+              variant={activeCategory === heading ? "default" : "outline"}
+              onClick={() => setActiveCategory(heading)}
+            >
+              {heading} ({modules.filter((m) => getCategoryHeading(m) === heading).length})
+            </Button>
+          ))}
+        </div>
+      )}
       <Tabs defaultValue="all">
         <TabsList className="w-full grid grid-cols-3 h-auto">
-          <TabsTrigger className="whitespace-normal px-1 sm:px-3" value="all">All Video Modules ({modules.length})</TabsTrigger>
+          <TabsTrigger className="whitespace-normal px-1 sm:px-3" value="all">All Video Modules ({visibleModules.length})</TabsTrigger>
           <TabsTrigger className="whitespace-normal px-1 sm:px-3" value="in-progress">In Progress ({inProgressModules.length})</TabsTrigger>
           <TabsTrigger className="whitespace-normal px-1 sm:px-3" value="completed">Completed ({completedModules.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="mt-6">
-          {modules.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {modules.map((module, index) => renderModuleCard(module, index))}
-            </div>
+          {visibleModules.length > 0 ? (
+            <div className="space-y-8">{renderGroupedModules(visibleModules)}</div>
           ) : (
             <Card>
               <CardContent className="p-12 text-center">
@@ -645,9 +734,7 @@ export function EducationSection() {
 
         <TabsContent value="in-progress" className="mt-6">
           {inProgressModules.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {inProgressModules.map((module, index) => renderModuleCard(module, index))}
-            </div>
+            <div className="space-y-8">{renderGroupedModules(inProgressModules)}</div>
           ) : (
             <Card>
               <CardContent className="p-12 text-center text-muted-foreground">
@@ -659,9 +746,7 @@ export function EducationSection() {
 
         <TabsContent value="completed" className="mt-6">
           {completedModules.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {completedModules.map((module, index) => renderModuleCard(module, index))}
-            </div>
+            <div className="space-y-8">{renderGroupedModules(completedModules)}</div>
           ) : (
             <Card>
               <CardContent className="p-12 text-center text-muted-foreground">

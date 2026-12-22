@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { stripAmbassadorFromCommission } from "@/lib/commissionLabels";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 
 // Transaction tables added after the generated Database types were last refreshed.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -192,7 +194,7 @@ const SOURCE_LABELS: Record<string, string> = {
   manual_deposit: "Bank deposit",
   deposit_approval: "Bank deposit",
   subscription_payment: "Subscription payment",
-  ambassador_commission: "Ambassador commission",
+  ambassador_commission: "Commission",
   withdrawal: "Withdrawal",
   credit_pack: "Audit credit pack",
   investment: "Investment",
@@ -429,8 +431,14 @@ const TransactionHistoryTab = () => {
           ledger.push({
             key: `wallet-${row.id}`,
             category: "wallet",
-            title: SOURCE_LABELS[row.source ?? ""] ?? humanize(row.source),
-            detail: [row.narration?.trim(), actorNote].filter(Boolean).join(" · ") || null,
+            title:
+              stripAmbassadorFromCommission(
+                SOURCE_LABELS[row.source ?? ""] ?? humanize(row.source),
+              ) ?? "Transaction",
+            detail:
+              stripAmbassadorFromCommission(
+                [row.narration?.trim(), actorNote].filter(Boolean).join(" · "),
+              ),
             reference: null,
             ...member,
             amount: Number(row.amount) || 0,
@@ -751,83 +759,85 @@ const TransactionHistoryTab = () => {
         ) : (
           <>
             <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Member</TableHead>
-                    <TableHead>Activity</TableHead>
-                    <TableHead>Details</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visible.length === 0 ? (
+              <FoldableTable title="Transaction History">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="h-24 text-center">
-                        {entries.length === 0
-                          ? "No transactions in this period."
-                          : "No transactions match your filters."}
-                      </TableCell>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Member</TableHead>
+                      <TableHead>Activity</TableHead>
+                      <TableHead>Details</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Status</TableHead>
                     </TableRow>
-                  ) : (
-                    visible.map((entry) => (
-                      <TableRow key={entry.key}>
-                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                          {dateTime(entry.createdAt)}
-                        </TableCell>
-                        <TableCell className="min-w-[160px]">
-                          <p className="text-sm font-medium">{entry.userName || "Unknown member"}</p>
-                          {entry.userEmail && entry.userName !== entry.userEmail ? (
-                            <p className="text-xs text-muted-foreground">{entry.userEmail}</p>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="min-w-[150px]">
-                          <p className="text-sm">{entry.title}</p>
-                          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                            {CATEGORY_LABELS[entry.category]}
-                          </p>
-                        </TableCell>
-                        <TableCell className="max-w-[260px]">
-                          <p className="truncate text-xs text-muted-foreground" title={entry.detail ?? undefined}>
-                            {entry.detail || "—"}
-                          </p>
-                          {entry.reference ? (
-                            <p className="truncate text-[11px] text-muted-foreground/80" title={entry.reference}>
-                              Ref: {entry.reference}
-                            </p>
-                          ) : null}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            "whitespace-nowrap text-right text-sm font-semibold tabular-nums",
-                            entry.direction === "in"
-                              ? "text-emerald-600"
-                              : entry.direction === "out"
-                                ? "text-rose-600"
-                                : "text-muted-foreground",
-                          )}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            {entry.direction === "in" ? (
-                              <ArrowDownLeft className="h-3.5 w-3.5" />
-                            ) : entry.direction === "out" ? (
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            ) : null}
-                            {amountLabel(entry)}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant(entry.status)} className="capitalize">
-                            {entry.status}
-                          </Badge>
+                  </TableHeader>
+                  <TableBody>
+                    {visible.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-24 text-center">
+                          {entries.length === 0
+                            ? "No transactions in this period."
+                            : "No transactions match your filters."}
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      visible.map((entry) => (
+                        <TableRow key={entry.key}>
+                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                            {dateTime(entry.createdAt)}
+                          </TableCell>
+                          <TableCell className="min-w-[160px]">
+                            <p className="text-sm font-medium">{entry.userName || "Unknown member"}</p>
+                            {entry.userEmail && entry.userName !== entry.userEmail ? (
+                              <p className="text-xs text-muted-foreground">{entry.userEmail}</p>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="min-w-[150px]">
+                            <p className="text-sm">{entry.title}</p>
+                            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                              {CATEGORY_LABELS[entry.category]}
+                            </p>
+                          </TableCell>
+                          <TableCell className="max-w-[260px]">
+                            <p className="truncate text-xs text-muted-foreground" title={entry.detail ?? undefined}>
+                              {entry.detail || "—"}
+                            </p>
+                            {entry.reference ? (
+                              <p className="truncate text-[11px] text-muted-foreground/80" title={entry.reference}>
+                                Ref: {entry.reference}
+                              </p>
+                            ) : null}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "whitespace-nowrap text-right text-sm font-semibold tabular-nums",
+                              entry.direction === "in"
+                                ? "text-emerald-600"
+                                : entry.direction === "out"
+                                  ? "text-rose-600"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              {entry.direction === "in" ? (
+                                <ArrowDownLeft className="h-3.5 w-3.5" />
+                              ) : entry.direction === "out" ? (
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              ) : null}
+                              {amountLabel(entry)}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusVariant(entry.status)} className="capitalize">
+                              {entry.status}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </FoldableTable>
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

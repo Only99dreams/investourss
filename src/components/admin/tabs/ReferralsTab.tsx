@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -69,44 +70,46 @@ const ReferralsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Referral Code</TableHead>
-                  <TableHead>Clicks</TableHead>
-                  <TableHead>Signups</TableHead>
-                  <TableHead>Verified</TableHead>
-                  <TableHead>Invested</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {referrals.length === 0 ? (
+            <FoldableTable title="Referral Analytics">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      No referral data found.
-                    </TableCell>
+                    <TableHead>User</TableHead>
+                    <TableHead>Referral Code</TableHead>
+                    <TableHead>Clicks</TableHead>
+                    <TableHead>Signups</TableHead>
+                    <TableHead>Verified</TableHead>
+                    <TableHead>Invested</TableHead>
                   </TableRow>
-                ) : (
-                  referrals.map((ref) => (
-                    <TableRow key={ref.id}>
-                      <TableCell className="font-medium">
-                        {ref.profile?.full_name || "N/A"}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {ref.profile?.email}
-                        </span>
+                </TableHeader>
+                <TableBody>
+                  {referrals.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        No referral data found.
                       </TableCell>
-                      <TableCell>{ref.profile?.referral_code}</TableCell>
-                      <TableCell>{ref.total_clicks}</TableCell>
-                      <TableCell>{ref.total_signups}</TableCell>
-                      <TableCell>{ref.total_verified}</TableCell>
-                      <TableCell>{ref.total_investing}</TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    referrals.map((ref) => (
+                      <TableRow key={ref.id}>
+                        <TableCell className="font-medium">
+                          {ref.profile?.full_name || "N/A"}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {ref.profile?.email}
+                          </span>
+                        </TableCell>
+                        <TableCell>{ref.profile?.referral_code}</TableCell>
+                        <TableCell>{ref.total_clicks}</TableCell>
+                        <TableCell>{ref.total_signups}</TableCell>
+                        <TableCell>{ref.total_verified}</TableCell>
+                        <TableCell>{ref.total_investing}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

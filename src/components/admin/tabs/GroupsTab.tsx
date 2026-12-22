@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -51,38 +52,40 @@ const GroupsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Group Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Size</TableHead>
-                  <TableHead>Region</TableHead>
-                  <TableHead>Created At</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {groups.length === 0 ? (
+            <FoldableTable title="Groups Management">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">
-                      No groups found.
-                    </TableCell>
+                    <TableHead>Group Name</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Size</TableHead>
+                    <TableHead>Region</TableHead>
+                    <TableHead>Created At</TableHead>
                   </TableRow>
-                ) : (
-                  groups.map((group) => (
-                    <TableRow key={group.id}>
-                      <TableCell className="font-medium">{group.group_name}</TableCell>
-                      <TableCell className="capitalize">{group.group_type}</TableCell>
-                      <TableCell>{group.group_size}</TableCell>
-                      <TableCell>{group.region || "N/A"}</TableCell>
-                      <TableCell>
-                        {new Date(group.created_at).toLocaleDateString()}
+                </TableHeader>
+                <TableBody>
+                  {groups.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center h-24">
+                        No groups found.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    groups.map((group) => (
+                      <TableRow key={group.id}>
+                        <TableCell className="font-medium">{group.group_name}</TableCell>
+                        <TableCell className="capitalize">{group.group_type}</TableCell>
+                        <TableCell>{group.group_size}</TableCell>
+                        <TableCell>{group.region || "N/A"}</TableCell>
+                        <TableCell>
+                          {new Date(group.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

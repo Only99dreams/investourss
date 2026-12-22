@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -213,60 +214,62 @@ const WalletsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
+            <FoldableTable title="Wallets Management">
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>User Wallet (NGN)</TableHead>
-                  <TableHead>Gem Points</TableHead>
-                  <TableHead>USD Wallet</TableHead>
-                  <TableHead>Updated At</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredWallets.length === 0 ? (
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      {searchTerm ? "No users match your search." : "No wallets found."}
-                    </TableCell>
+                    <TableHead>User</TableHead>
+                    <TableHead>User Wallet (NGN)</TableHead>
+                    <TableHead>Gem Points</TableHead>
+                    <TableHead>USD Wallet</TableHead>
+                    <TableHead>Updated At</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ) : (
-                  filteredWallets.map((wallet) => (
-                    <TableRow key={wallet.id}>
-                      <TableCell className="font-medium">
-                        {wallet.profile?.full_name || "N/A"}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {wallet.profile?.email}
-                        </span>
-                      </TableCell>
-                      <TableCell>{formatMoney(Number(wallet.user_wallet_balance ?? 0), "NGN")}</TableCell>
-                      <TableCell>{Number(wallet.gem_points ?? 0).toLocaleString()}</TableCell>
-                      <TableCell>{formatMoney(Number(wallet.gfe_wallet_balance ?? 0), "USD")}</TableCell>
-                      <TableCell>
-                        {new Date(wallet.updated_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedWallet(wallet);
-                              setIsTransactionDialogOpen(true);
-                            }}
-                          >
-                            <Plus className="w-4 h-4 mr-1" />
-                            Adjust
-                          </Button>
-                        </div>
+                </TableHeader>
+                <TableBody>
+                  {filteredWallets.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        {searchTerm ? "No users match your search." : "No wallets found."}
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
+                  ) : (
+                    filteredWallets.map((wallet) => (
+                      <TableRow key={wallet.id}>
+                        <TableCell className="font-medium">
+                          {wallet.profile?.full_name || "N/A"}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {wallet.profile?.email}
+                          </span>
+                        </TableCell>
+                        <TableCell>{formatMoney(Number(wallet.user_wallet_balance ?? 0), "NGN")}</TableCell>
+                        <TableCell>{Number(wallet.gem_points ?? 0).toLocaleString()}</TableCell>
+                        <TableCell>{formatMoney(Number(wallet.gfe_wallet_balance ?? 0), "USD")}</TableCell>
+                        <TableCell>
+                          {new Date(wallet.updated_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedWallet(wallet);
+                                setIsTransactionDialogOpen(true);
+                              }}
+                            >
+                              <Plus className="w-4 h-4 mr-1" />
+                              Adjust
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
             </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

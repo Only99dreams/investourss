@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -70,44 +71,46 @@ const GFEsTab = () => {
           </div>
         ) : (
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Region</TableHead>
-                  <TableHead>Referral Code</TableHead>
-                  <TableHead>Agreed To Terms</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredGfes.length === 0 ? (
+            <FoldableTable title="GFE Management">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">
-                      {searchQuery ? "No GFEs match your search." : "No GFEs found."}
-                    </TableCell>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Region</TableHead>
+                    <TableHead>Referral Code</TableHead>
+                    <TableHead>Agreed To Terms</TableHead>
                   </TableRow>
-                ) : (
-                  filteredGfes.map((gfe) => (
-                    <TableRow key={gfe.id}>
-                      <TableCell className="font-medium">{gfe.full_name}</TableCell>
-                      <TableCell>{gfe.email}</TableCell>
-                      <TableCell>{gfe.phone}</TableCell>
-                      <TableCell>{gfe.region || "N/A"}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{gfe.referral_code}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        {gfe.gfe_terms_agreed_at
-                          ? new Date(gfe.gfe_terms_agreed_at).toLocaleDateString()
-                          : "Pending"}
+                </TableHeader>
+                <TableBody>
+                  {filteredGfes.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24">
+                        {searchQuery ? "No GFEs match your search." : "No GFEs found."}
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ) : (
+                    filteredGfes.map((gfe) => (
+                      <TableRow key={gfe.id}>
+                        <TableCell className="font-medium">{gfe.full_name}</TableCell>
+                        <TableCell>{gfe.email}</TableCell>
+                        <TableCell>{gfe.phone}</TableCell>
+                        <TableCell>{gfe.region || "N/A"}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{gfe.referral_code}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          {gfe.gfe_terms_agreed_at
+                            ? new Date(gfe.gfe_terms_agreed_at).toLocaleDateString()
+                            : "Pending"}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </FoldableTable>
           </div>
         )}
       </CardContent>

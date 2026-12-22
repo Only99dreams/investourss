@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { FoldableTable } from "@/components/admin/FoldableTable";
 import {
   Table,
   TableBody,
@@ -240,37 +241,39 @@ const LeaderboardTab = () => {
                   Referral Leaderboard (decides AI Challenge winners)
                 </p>
                 <div className="rounded-md border overflow-x-auto">
+                  <FoldableTable title="AI Challenge Control">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Rank</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>Followers (this challenge)</TableHead>
-                        <TableHead>Lifetime Earnings</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {referralEntries.length === 0 ? (
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={4} className="text-center h-24">
-                            No referral followers recorded for this challenge yet.
-                          </TableCell>
+                          <TableHead>Rank</TableHead>
+                          <TableHead>User</TableHead>
+                          <TableHead>Followers (this challenge)</TableHead>
+                          <TableHead>Lifetime Earnings</TableHead>
                         </TableRow>
-                      ) : (
-                        referralEntries.map((entry, index) => (
-                          <TableRow key={entry.user_id}>
-                            <TableCell className="font-bold">#{index + 1}</TableCell>
-                            <TableCell>
-                              <p className="font-medium">{entry.full_name || "Anonymous"}</p>
-                              <p className="text-xs text-muted-foreground">{entry.email}</p>
+                      </TableHeader>
+                      <TableBody>
+                        {referralEntries.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={4} className="text-center h-24">
+                              No referral followers recorded for this challenge yet.
                             </TableCell>
-                            <TableCell>{entry.referral_count}</TableCell>
-                            <TableCell>₦{(entry.total_earnings ?? 0).toLocaleString()}</TableCell>
                           </TableRow>
-                        ))
-                      )}
-                    </TableBody>
+                        ) : (
+                          referralEntries.map((entry, index) => (
+                            <TableRow key={entry.user_id}>
+                              <TableCell className="font-bold">#{index + 1}</TableCell>
+                              <TableCell>
+                                <p className="font-medium">{entry.full_name || "Anonymous"}</p>
+                                <p className="text-xs text-muted-foreground">{entry.email}</p>
+                              </TableCell>
+                              <TableCell>{entry.referral_count}</TableCell>
+                              <TableCell>₦{(entry.total_earnings ?? 0).toLocaleString()}</TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
                   </Table>
+                  </FoldableTable>
                 </div>
               </div>
 
@@ -280,39 +283,41 @@ const LeaderboardTab = () => {
                   AI Challenge Standings (Funding Score + XP)
                 </p>
                 <div className="rounded-md border overflow-x-auto">
+                  <FoldableTable title="AI Challenge Control">
                   <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Rank</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>Funding Score</TableHead>
-                        <TableHead>AI Tutor XP</TableHead>
-                        <TableHead>Composite</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {entries.length === 0 ? (
+                      <TableHeader>
                         <TableRow>
-                          <TableCell colSpan={5} className="text-center h-24">
-                            No performers yet for this challenge.
-                          </TableCell>
+                          <TableHead>Rank</TableHead>
+                          <TableHead>User</TableHead>
+                          <TableHead>Funding Score</TableHead>
+                          <TableHead>AI Tutor XP</TableHead>
+                          <TableHead>Composite</TableHead>
                         </TableRow>
-                      ) : (
-                        entries.map((entry, index) => (
-                          <TableRow key={entry.user_id}>
-                            <TableCell className="font-bold">#{index + 1}</TableCell>
-                            <TableCell>
-                              <p className="font-medium">{entry.full_name || "Anonymous"}</p>
-                              <p className="text-xs text-muted-foreground">{entry.email}</p>
+                      </TableHeader>
+                      <TableBody>
+                        {entries.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="text-center h-24">
+                              No performers yet for this challenge.
                             </TableCell>
-                            <TableCell>{entry.funding_readiness_score ?? 0}/100</TableCell>
-                            <TableCell>{(entry.xp_total ?? 0).toLocaleString()}</TableCell>
-                            <TableCell className="font-bold">{(entry.composite_score ?? 0).toLocaleString()} pts</TableCell>
                           </TableRow>
-                        ))
-                      )}
-                    </TableBody>
+                        ) : (
+                          entries.map((entry, index) => (
+                            <TableRow key={entry.user_id}>
+                              <TableCell className="font-bold">#{index + 1}</TableCell>
+                              <TableCell>
+                                <p className="font-medium">{entry.full_name || "Anonymous"}</p>
+                                <p className="text-xs text-muted-foreground">{entry.email}</p>
+                              </TableCell>
+                              <TableCell>{entry.funding_readiness_score ?? 0}/100</TableCell>
+                              <TableCell>{(entry.xp_total ?? 0).toLocaleString()}</TableCell>
+                              <TableCell className="font-bold">{(entry.composite_score ?? 0).toLocaleString()} pts</TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
                   </Table>
+                  </FoldableTable>
                 </div>
               </div>
             </>
