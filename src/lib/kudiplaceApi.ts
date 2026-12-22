@@ -267,6 +267,34 @@ export async function updateFranchiseProduct(
   return data as KudiProduct;
 }
 
+export async function updateOwnProductPrice(
+  productId: string,
+  priceNgn: number,
+  priceUsd: number,
+): Promise<KudiProduct> {
+  const { data, error } = await db.rpc("kudiplace_update_own_product_price", {
+    p_product_id: productId,
+    p_price_ngn: priceNgn,
+    p_price_usd: priceUsd,
+  });
+  if (error) throw error;
+  return data as KudiProduct;
+}
+
+export async function updateMarkupPrice(
+  resellerProductId: string,
+  priceNgn: number,
+  priceUsd: number,
+): Promise<ResellerProduct> {
+  const { data, error } = await db.rpc("kudiplace_update_markup_price", {
+    p_reseller_product_id: resellerProductId,
+    p_price_ngn: priceNgn,
+    p_price_usd: priceUsd,
+  });
+  if (error) throw error;
+  return data as ResellerProduct;
+}
+
 export async function updateOwnProductDetails(
   productId: string,
   input: {

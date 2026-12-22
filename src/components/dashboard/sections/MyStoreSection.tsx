@@ -60,7 +60,9 @@ import {
   uploadKudiCover,
   uploadKudiProductFile,
   updateFranchiseProduct,
+  updateMarkupPrice,
   updateOwnProductDetails,
+  updateOwnProductPrice,
   type StoreAnalytics,
 } from "@/lib/kudiplaceApi";
 
@@ -103,6 +105,10 @@ export function MyStoreSection() {
   const [priceNgnDraft, setPriceNgnDraft] = useState("");
   const [priceUsdDraft, setPriceUsdDraft] = useState("");
   const [commissionDraft, setCommissionDraft] = useState("30");
+  const [editingMarkup, setEditingMarkup] = useState<ResellerProduct | null>(null);
+  const [markupNgnDraft, setMarkupNgnDraft] = useState("");
+  const [markupUsdDraft, setMarkupUsdDraft] = useState("");
+  const [savingMarkup, setSavingMarkup] = useState(false);
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -320,22 +326,33 @@ export function MyStoreSection() {
       return;
     }
 
-    const priceEditable = canEditPriceAndCommission();
+    const commissionEditable = canEditPriceAndCommission();
     const priceNgn = Number(priceNgnDraft);
     const priceUsd = Number(priceUsdDraft);
     const commissionRate = Number(commissionDraft) / 100;
-    if (priceEditable && (
+    if (
+      !priceNgnDraft.trim() ||
       !Number.isFinite(priceNgn) ||
       priceNgn <= 0 ||
+      !priceUsdDraft.trim() ||
       !Number.isFinite(priceUsd) ||
-      priceUsd <= 0 ||
+      priceUsd <= 0
+    ) {
+      toast({
+        title: "Both prices are required",
+        description: "Enter a price greater than zero in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (commissionEditable && (
       !Number.isFinite(commissionRate) ||
       commissionRate < 0 ||
       commissionRate > 1
     )) {
       toast({
-        title: "Check the listing values",
-        description: "Both prices must be greater than zero and commission must be 0–100%.",
+        title: "Check the commission",
+        description: "Commission must be 0–100%.",
         variant: "destructive",
       });
       return;
@@ -362,13 +379,15 @@ export function MyStoreSection() {
         productFileName,
       });
 
-      if (priceEditable) {
+      if (commissionEditable) {
         updated = await updateFranchiseProduct(
           editingProduct.id,
           priceNgn,
           priceUsd,
           commissionRate,
         );
+      } else {
+        updated = await updateOwnProductPrice(editingProduct.id, priceNgn, priceUsd);
       }
 
       setProducts((current) => current.map((product) => product.id === updated.id ? updated : product));
@@ -376,9 +395,9 @@ export function MyStoreSection() {
       resetEditDrafts();
       toast({
         title: "Product updated",
-        description: priceEditable
+        description: commissionEditable
           ? "Your product details, price and franchise commission are saved."
-          : "Your product details are saved.",
+          : "Your product details and price are saved.",
       });
     } catch (error) {
       toast({
@@ -388,6 +407,54 @@ export function MyStoreSection() {
       });
     } finally {
       setSavingProduct(false);
+    }
+  };
+
+  const openMarkupEditor = (markup: ResellerProduct) => {
+    setEditingMarkup(markup);
+    setMarkupNgnDraft(String(markup.price_ngn));
+    setMarkupUsdDraft(String(markup.price_usd));
+  };
+
+  const handleUpdateMarkup = async () => {
+    if (!editingMarkup || !editingMarkup.product) return;
+    const baseNgn = Number(editingMarkup.product.base_price_ngn);
+    const baseUsd = Number(editingMarkup.product.base_price_usd);
+    const ownNgn = Number(markupNgnDraft);
+    const ownUsd = Number(markupUsdDraft);
+    if (
+      !markupNgnDraft.trim() ||
+      !Number.isFinite(ownNgn) ||
+      ownNgn <= baseNgn ||
+      !markupUsdDraft.trim() ||
+      !Number.isFinite(ownUsd) ||
+      ownUsd <= baseUsd
+    ) {
+      toast({
+        title: "Check your markup prices",
+        description: "Your price must be higher than the publisher price in both Naira and Dollars.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setSavingMarkup(true);
+    try {
+      const updated = await updateMarkupPrice(editingMarkup.id, ownNgn, ownUsd);
+      setMarkups((current) =>
+        current.map((m) =>
+          m.id === updated.id ? { ...m, ...updated, product: m.product } : m,
+        ),
+      );
+      setEditingMarkup(null);
+      toast({ title: "Markup price updated", description: "Your selling price is saved." });
+    } catch (error) {
+      toast({
+        title: "Could not update markup price",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingMarkup(false);
     }
   };
 
@@ -687,7 +754,14 @@ export function MyStoreSection() {
           <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {markups.map((r) =>
               r.product ? (
-                <ProductCard key={r.id} product={r.product} reseller={r} showOwner={false} showBuy={false} />
+                <ProductCard
+                  key={r.id}
+                  product={r.product}
+                  reseller={r}
+                  showOwner={false}
+                  showBuy={false}
+                  onEditListing={() => openMarkupEditor(r)}
+                />
               ) : null,
             )}
           </div>
@@ -838,7 +912,7 @@ export function MyStoreSection() {
           <DialogHeader>
             <DialogTitle>Edit product</DialogTitle>
             <DialogDescription>
-              Update your uploaded product details. Prices and franchise commission can only be
+              Update your uploaded product details and price. Franchise commission can only be
               changed while your franchise is active (or by an administrator).
             </DialogDescription>
           </DialogHeader>
@@ -917,32 +991,33 @@ export function MyStoreSection() {
                 </p>
               ) : null}
             </div>
-            {canEditPriceAndCommission() ? (
-              <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Franchise pricing &amp; commission
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="edit-price-ngn">Price in Naira (₦)</Label>
-                    <Input id="edit-price-ngn" type="number" min="0.01" value={priceNgnDraft} onChange={(e) => setPriceNgnDraft(e.target.value)} />
-                  </div>
-                  <div>
-                    <Label htmlFor="edit-price-usd">Price in Dollars ($)</Label>
-                    <Input id="edit-price-usd" type="number" min="0.01" step="0.01" value={priceUsdDraft} onChange={(e) => setPriceUsdDraft(e.target.value)} />
-                  </div>
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {canEditPriceAndCommission() ? "Pricing & franchise commission" : "Pricing"}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="edit-price-ngn">Price in Naira (₦) *</Label>
+                  <Input id="edit-price-ngn" type="number" min="0.01" value={priceNgnDraft} onChange={(e) => setPriceNgnDraft(e.target.value)} />
                 </div>
+                <div>
+                  <Label htmlFor="edit-price-usd">Price in Dollars ($) *</Label>
+                  <Input id="edit-price-usd" type="number" min="0.01" step="0.01" value={priceUsdDraft} onChange={(e) => setPriceUsdDraft(e.target.value)} />
+                </div>
+              </div>
+              {canEditPriceAndCommission() ? (
                 <div>
                   <Label htmlFor="edit-franchise-commission">Franchisee commission (%)</Label>
                   <Input id="edit-franchise-commission" type="number" min="0" max="100" step="1" value={commissionDraft} onChange={(e) => setCommissionDraft(e.target.value)} />
                 </div>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Pricing and franchise commission are locked until you have an active franchise.
-                Expired franchises use the standard {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
-              </p>
-            )}
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  You can change your product price anytime. Franchise commission stays locked until
+                  you have an active franchise; expired franchises use the standard{" "}
+                  {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
+                </p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => {
@@ -954,6 +1029,81 @@ export function MyStoreSection() {
             <Button onClick={handleUpdateProduct} disabled={savingProduct || !editTitleDraft.trim()}>
               {savingProduct ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Save changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(editingMarkup)} onOpenChange={(open) => !open && setEditingMarkup(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit markup price</DialogTitle>
+            <DialogDescription>
+              Change only your selling price for this marked-up product. The publisher's product
+              details stay the same.
+            </DialogDescription>
+          </DialogHeader>
+          {editingMarkup?.product ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                <p className="font-medium">{editingMarkup.product.title}</p>
+                <p className="mt-1 text-muted-foreground">
+                  Publisher price (₦): {formatKudiMoney(Number(editingMarkup.product.base_price_ngn), "NGN")}
+                </p>
+                <p className="text-muted-foreground">
+                  Publisher price ($): {formatKudiMoney(Number(editingMarkup.product.base_price_usd), "USD")}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Your price must be higher than the publisher price in both currencies.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="edit-markup-ngn">Your price (₦) *</Label>
+                  <Input
+                    id="edit-markup-ngn"
+                    type="number"
+                    min="0"
+                    value={markupNgnDraft}
+                    onChange={(e) => setMarkupNgnDraft(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale: {formatKudiMoney(Math.max(0, Number(markupNgnDraft || 0) - Number(editingMarkup.product.base_price_ngn)), "NGN")}
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="edit-markup-usd">Your price ($) *</Label>
+                  <Input
+                    id="edit-markup-usd"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={markupUsdDraft}
+                    onChange={(e) => setMarkupUsdDraft(e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Profit per sale: {formatKudiMoney(Math.max(0, Number(markupUsdDraft || 0) - Number(editingMarkup.product.base_price_usd)), "USD")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingMarkup(null)} disabled={savingMarkup}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpdateMarkup}
+              disabled={
+                savingMarkup ||
+                !markupNgnDraft.trim() ||
+                !markupUsdDraft.trim() ||
+                !(Number(markupNgnDraft) > Number(editingMarkup?.product?.base_price_ngn ?? 0)) ||
+                !(Number(markupUsdDraft) > Number(editingMarkup?.product?.base_price_usd ?? 0))
+              }
+            >
+              {savingMarkup ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save price
             </Button>
           </DialogFooter>
         </DialogContent>
