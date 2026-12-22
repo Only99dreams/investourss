@@ -402,6 +402,7 @@ const KudiPlaceProduct = () => {
               </div>
             )}
           </div>
+        </div>
       </main>
       <div className="container mx-auto px-4 pb-8">
         <p className="text-xs text-muted-foreground leading-relaxed">
