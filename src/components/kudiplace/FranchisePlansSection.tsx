@@ -57,7 +57,6 @@ export function FranchisePlansSection() {
     code: string;
     discount: number;
     id: string;
-    fixedPriceNgn: number | null;
   } | null>(null);
   const [promoBusy, setPromoBusy] = useState(false);
   const [orderBusy, setOrderBusy] = useState(false);
@@ -66,16 +65,10 @@ export function FranchisePlansSection() {
 
   const price = selected ? franchisePrice(selected, type) : 0;
   const discount =
-    appliedPromo && selected
-      ? appliedPromo.fixedPriceNgn !== null && type === "NGN"
-        ? Math.max(price - appliedPromo.fixedPriceNgn, 0)
-        : Math.round(price * appliedPromo.discount) / 100
-      : 0;
+    appliedPromo && selected ? Math.round(price * appliedPromo.discount) / 100 : 0;
   const base = order
     ? Math.max(Number(order.amount) - Number(order.discount_amount), 0)
-    : appliedPromo && appliedPromo.fixedPriceNgn !== null && type === "NGN"
-      ? Math.min(price, appliedPromo.fixedPriceNgn)
-      : Math.max(price - discount, 0);
+    : Math.max(price - discount, 0);
   const vat = type === "NGN" ? Math.round(base * 0.075 * 100) / 100 : 0;
   const payable = order ? Number(order.payable_amount) : Math.round((base + vat) * 100) / 100;
 
@@ -100,15 +93,10 @@ export function FranchisePlansSection() {
           code: promoInput.trim().toUpperCase(),
           discount: Number(result.discount_percentage ?? 0),
           id: String(result.promo_code_id ?? ""),
-          fixedPriceNgn:
-            result.fixed_price_ngn != null ? Number(result.fixed_price_ngn) : null,
         });
         toast({
           title: "Promo code applied",
-          description:
-            type === "NGN" && result.fixed_price_ngn != null
-              ? `Promo price: ${formatKudiMoney(Number(result.fixed_price_ngn), "NGN")} before VAT.`
-              : `${result.discount_percentage}% off ${selected.name}.`,
+          description: `${result.discount_percentage}% off ${selected.name}.`,
         });
       } else {
         toast({ title: "Invalid promo code", description: result.message, variant: "destructive" });
@@ -190,11 +178,7 @@ export function FranchisePlansSection() {
 
   const promoNote = useMemo(
     () =>
-      appliedPromo
-        ? appliedPromo.fixedPriceNgn !== null && type === "NGN"
-          ? `${appliedPromo.code} · fixed promo price`
-          : `${appliedPromo.code} · ${appliedPromo.discount}% off`
-        : "",
+      appliedPromo ? `${appliedPromo.code} · ${appliedPromo.discount}% off` : "",
     [appliedPromo, type],
   );
 

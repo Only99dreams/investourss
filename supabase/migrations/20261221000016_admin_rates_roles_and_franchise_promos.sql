@@ -459,21 +459,12 @@ BEGIN
     RETURN json_build_object('valid', FALSE, 'message', 'Promo code usage limit exceeded');
   END IF;
 
-  IF v_promo.franchise_fixed_price THEN
-    v_fixed_price := CASE p_plan_code
-      WHEN 'ebooks' THEN 60000
-      WHEN 'audiobooks' THEN 180000
-      WHEN 'complete' THEN 540000
-      ELSE NULL
-    END;
-  END IF;
-
   RETURN json_build_object(
     'valid', TRUE,
     'discount_percentage', v_promo.discount_percentage,
     'promo_code_id', v_promo.id,
     'franchise_plan', v_promo.franchise_plan,
-    'fixed_price_ngn', v_fixed_price,
+    'fixed_price_ngn', NULL,
     'message', 'Promo code applied successfully'
   );
 END;
@@ -535,22 +526,8 @@ BEGIN
     v_promo_id := v_promo.id;
   END IF;
 
-  IF v_currency = 'NGN' AND COALESCE(v_promo.franchise_fixed_price, FALSE) THEN
-    v_fixed_price := CASE v_plan
-      WHEN 'ebooks' THEN 60000
-      WHEN 'audiobooks' THEN 180000
-      WHEN 'complete' THEN 540000
-      ELSE NULL
-    END;
-  END IF;
-
-  IF v_fixed_price IS NOT NULL THEN
-    v_base := LEAST(v_price, v_fixed_price);
-    v_discount := v_price - v_base;
-  ELSE
-    v_discount := ROUND(v_price * v_discount_pct / 100.0, 2);
-    v_base := GREATEST(v_price - v_discount, 0);
-  END IF;
+  v_discount := ROUND(v_price * v_discount_pct / 100.0, 2);
+  v_base := GREATEST(v_price - v_discount, 0);
   v_vat := CASE WHEN v_currency = 'NGN' THEN ROUND(v_base * 0.075, 2) ELSE 0 END;
   v_payable := ROUND(v_base + v_vat, 2);
   v_allowance := ROUND(v_price * 0.40 / 12.0, 2);

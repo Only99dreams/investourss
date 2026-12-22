@@ -377,7 +377,7 @@ export default function PromoCodesTab() {
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formData.applies_to === 'franchise'
-                    ? 'For a specific franchise plan, NGN checkout uses its fixed promo price. This percentage still applies to USD checkout and to “Any franchise plan” codes.'
+                    ? 'Franchise promo codes apply this discount percentage to the current plan price.'
                     : 'Enter a percentage from 1 to 100.'}
                 </p>
               </div>
@@ -613,9 +613,7 @@ export default function PromoCodesTab() {
                       )}
                       {code.applies_to === 'franchise' && (
                         <span className="mt-1 block text-xs text-muted-foreground">
-                          {code.franchise_fixed_price && code.franchise_plan && code.franchise_plan !== 'all'
-                            ? `${FRANCHISE_PLAN_LABELS[code.franchise_plan]} · ${FRANCHISE_FIXED_PRICE_LABELS[code.franchise_plan]}`
-                            : `${FRANCHISE_PLAN_LABELS[code.franchise_plan ?? 'all'] ?? 'Any franchise plan'} · ${code.discount_percentage}% off`}
+                          {FRANCHISE_PLAN_LABELS[code.franchise_plan ?? 'all'] ?? 'Any franchise plan'} · {code.discount_percentage}% off
                         </span>
                       )}
                       {(code.applies_to === 'credits' || code.applies_to === 'both') && (
