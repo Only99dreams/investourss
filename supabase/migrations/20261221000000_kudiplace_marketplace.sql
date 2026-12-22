@@ -221,9 +221,9 @@ AS $$
       WHEN 'complete' THEN 899.00
       ELSE 0 END
     ELSE CASE p_plan_code
-      WHEN 'ebooks' THEN 60000.00
-      WHEN 'audiobooks' THEN 180000.00
-      WHEN 'complete' THEN 540000.00
+      WHEN 'ebooks' THEN 195000.00
+      WHEN 'audiobooks' THEN 585000.00
+      WHEN 'complete' THEN 1755000.00
       ELSE 0 END
   END::NUMERIC;
 $$;
