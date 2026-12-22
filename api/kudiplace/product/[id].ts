@@ -1,4 +1,4 @@
-﻿import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPABASE_KEY =
@@ -96,6 +96,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (ref) appParams.set("ref", ref);
   if (reseller) appParams.set("reseller", reseller);
   const appUrl = `${SITE_URL}/kudiplace/product/${encodeURIComponent(product.id)}?${appParams.toString()}`;
+
+  // When opened as a normal page, serve the SPA shell. (Vercel rewrites all
+  // /kudiplace/product/:id requests to this function.)
+  if (String(req.query.open ?? "") === "1") {
+    try {
+      const indexRes = await fetch(`${SITE_URL}/index.html`, {
+        headers: { "user-agent": "Investours-OG-Proxy" },
+      });
+      const spaHtml = await indexRes.text();
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.status(200).send(spaHtml);
+    } catch {
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, `${SITE_URL}/kudiplace`);
+    }
+  }
 
   if (!isCrawler(String(req.headers["user-agent"] ?? ""))) {
     res.setHeader("Cache-Control", "no-store");

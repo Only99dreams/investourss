@@ -1,4 +1,4 @@
-﻿{
+{
   "rewrites": [
     {
       "source": "/post/:id",
@@ -7,17 +7,6 @@
     {
       "source": "/training/:id",
       "destination": "/api/training/:id"
-    },
-    {
-      "source": "/kudiplace/product/:id",
-      "has": [
-        {
-          "type": "query",
-          "key": "open",
-          "value": "1"
-        }
-      ],
-      "destination": "/index.html"
     },
     {
       "source": "/kudiplace/product/:id",
