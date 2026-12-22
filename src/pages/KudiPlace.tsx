@@ -95,10 +95,9 @@ const KudiPlace = () => {
                 <CardContent className="flex items-start gap-3 p-4">
                   <ShieldCheck className="mt-0.5 h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-semibold">Clear Pricing</p>
+                    <p className="text-sm font-semibold">Checkout Total</p>
                     <p className="text-xs text-muted-foreground">
-                      Publisher price + {Math.round(rates.marketplaceCommission * 100)}% platform +{" "}
-                      {Math.round(rates.affiliateCommission * 100)}% promoter + VAT.
+                      Final price and any applicable taxes are shown before payment.
                     </p>
                   </div>
                 </CardContent>
@@ -170,6 +169,11 @@ const KudiPlace = () => {
           )}
         </section>
       </main>
+      <div className="container mx-auto px-4 pb-8">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          <strong>Non-Exclusive Distribution Right &amp; Product Delisting.</strong> By publishing or listing your digital products on KudiPlace or using BookMaker AI tools, you retain full ownership of your work while granting Investours non-exclusive, global rights to market, distribute, and authorize franchise resale of those products across our marketplace and partner network. You may request to remove or delist a published product at any time by providing thirty (30) days' written notice to Investours; upon delisting, the product will be withdrawn from new sales and franchise catalogues, while all purchases and downloads completed prior to the effective removal date shall remain valid and unaffected for existing buyers.
+        </p>
+      </div>
       <Footer />
     </div>
   );
