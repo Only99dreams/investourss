@@ -312,11 +312,6 @@ const KudiPlaceProduct = () => {
                 <p className="text-2xl font-extrabold text-primary">{formatKudiMoney(finalPrice, type)}</p>
                 {reseller ? <Badge variant="secondary">Reseller price</Badge> : null}
               </div>
-              {reseller || finalPrice !== base ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Publisher price: {formatKudiMoney(base, type)}
-                </p>
-              ) : null}
               {product.description ? (
                 <p className="mt-3 whitespace-pre-line text-muted-foreground">{product.description}</p>
               ) : null}
