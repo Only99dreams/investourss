@@ -27,6 +27,7 @@ function escapeHtml(value: string): string {
 
 type ProductRow = {
   id: string;
+  owner_id?: string | null;
   title: string | null;
   description: string | null;
   cover_url: string | null;
@@ -40,13 +41,41 @@ type ProductRow = {
 async function fetchProduct(id: string): Promise<ProductRow | null> {
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/marketplace_products?id=eq.${encodeURIComponent(id)}` +
-      `&select=id,title,description,cover_url,product_type,base_price_ngn,base_price_usd,store_name,owner_name&limit=1`,
+      `&select=id,owner_id,title,description,cover_url,product_type,base_price_ngn,base_price_usd&limit=1`,
     { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
   );
   if (!res.ok) return null;
   const rows = await res.json();
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  return rows[0] as ProductRow;
+  const product = rows[0] as ProductRow;
+
+  // Best-effort: resolve seller name from store/profile (columns not on marketplace_products).
+  if (product.owner_id) {
+    try {
+      const [storeRes, profileRes] = await Promise.all([
+        fetch(
+          `${SUPABASE_URL}/rest/v1/user_stores?user_id=eq.${encodeURIComponent(product.owner_id)}&select=store_name&limit=1`,
+          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
+        ),
+        fetch(
+          `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(product.owner_id)}&select=full_name&limit=1`,
+          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
+        ),
+      ]);
+      if (storeRes.ok) {
+        const s = await storeRes.json();
+        if (Array.isArray(s) && s[0]?.store_name) product.store_name = String(s[0].store_name);
+      }
+      if (profileRes.ok) {
+        const p = await profileRes.json();
+        if (Array.isArray(p) && p[0]?.full_name) product.owner_name = String(p[0].full_name);
+      }
+    } catch {
+      // ignore - seller name is optional for OG
+    }
+  }
+
+  return product;
 }
 
 function formatPrice(product: ProductRow): string {
