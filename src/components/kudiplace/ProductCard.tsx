@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Headphones, Pencil, Tag, Trash2 } from "lucide-react";
+import { BookOpen, Headphones, Pencil, Share2, Tag, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function ProductCard({
   onEditListing,
   onDeleteListing,
 }: ProductCardProps) {
+  const [shareOpen, setShareOpen] = useState(false);
   const { currency } = useCurrency();
   const { profile } = useAuth();
   const { rates, error: ratesError } = usePublicCommissionRates();
@@ -53,10 +55,11 @@ export function ProductCard({
   const shareUrl = productShareUrl(product.id, profile?.referral_code);
   const shareText = productShareText(product, shareUrl);
   const Icon = product.product_type === "audiobook" ? Headphones : BookOpen;
+  const productLink = `/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`;
 
   return (
     <Card className="flex h-full flex-col overflow-hidden transition-colors hover:border-primary/40">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-secondary/40">
+      <div className="aspect-[210/297] w-full overflow-hidden bg-secondary/40">
         {product.cover_url ? (
           <img src={product.cover_url} alt={product.title} className="h-full w-full object-cover" />
         ) : (
@@ -64,68 +67,72 @@ export function ProductCard({
             <span className="text-3xl font-bold text-primary/70">
               {(product.title || "?").trim().charAt(0).toUpperCase()}
             </span>
-            <span className="line-clamp-2 text-xs font-medium text-primary/80">{product.title}</span>
+            <span className="break-words text-xs font-medium text-primary/80">{product.title}</span>
           </div>
         )}
-        <Badge variant="secondary" className="absolute left-2 top-2 gap-1 text-[10px]">
-          <Icon className="h-3 w-3" />
-          {productTypeLabel(product.product_type)}
-        </Badge>
-        {reseller ? (
-          <Badge className="absolute right-2 top-2 text-[10px]">
-            <Tag className="mr-1 h-3 w-3" /> My Markup
-          </Badge>
-        ) : null}
-        {onEditListing || onDeleteListing ? (
-          <div className="absolute right-2 top-2 flex gap-1">
-            {onEditListing ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8"
-                onClick={onEditListing}
-                aria-label={`Edit ${product.title} price and commission`}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-            ) : null}
-            {onDeleteListing ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="icon"
-                className="h-8 w-8"
-                onClick={onDeleteListing}
-                aria-label={`Delete ${product.title}`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
       <CardContent className="flex flex-1 flex-col gap-2 p-4">
-        <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`} className="line-clamp-2 font-semibold hover:text-primary">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary" className="gap-1 text-[10px]">
+            <Icon className="h-3 w-3" />
+            {productTypeLabel(product.product_type)}
+          </Badge>
+          {reseller ? (
+            <Badge className="text-[10px]">
+              <Tag className="mr-1 h-3 w-3" /> My Markup
+            </Badge>
+          ) : null}
+          {onEditListing || onDeleteListing ? (
+            <div className="ml-auto flex gap-1">
+              {onEditListing ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={onEditListing}
+                  aria-label={`Edit ${product.title}`}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+              {onDeleteListing ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={onDeleteListing}
+                  aria-label={`Delete ${product.title}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <Link to={productLink} className="break-words font-semibold hover:text-primary">
           {product.title}
         </Link>
         {showOwner ? (
-          <p className="text-xs text-muted-foreground">
-            {product.store_name ? `${product.store_name} · ` : ""}
+          <p className="break-words text-xs text-muted-foreground">
+            {product.store_name ? `${product.store_name} • ` : ""}
             {product.owner_name ?? "Investours Creator"}
           </p>
         ) : null}
         {product.description ? (
-          <p className="line-clamp-2 text-xs text-muted-foreground">{product.description}</p>
+          <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
+            {product.description}
+          </p>
         ) : null}
         <div className="mt-auto space-y-1 pt-2">
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-muted-foreground">Buyer pays</span>
             <span className="text-lg font-bold text-primary">{formatKudiMoney(displayPrice, type)}</span>
           </div>
           {reseller ? (
             <p className="text-[11px] text-muted-foreground">
-              Your price {formatKudiMoney(salePrice, type)} · original {formatKudiMoney(base, type)}
+              Your price {formatKudiMoney(salePrice, type)} • original {formatKudiMoney(base, type)}
             </p>
           ) : null}
           {ratesError ? (
@@ -134,16 +141,30 @@ export function ProductCard({
             </p>
           ) : null}
         </div>
-        <div className="pt-2 flex items-center gap-2">
+        <div className="flex items-center gap-2 pt-2">
           {showBuy ? (
             <Button asChild size="sm" className="flex-1">
-              <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`}>
-                Buy Now
-              </Link>
+              <Link to={productLink}>Buy Now</Link>
             </Button>
           ) : null}
-          {showShare ? <ShareButtons url={shareUrl} text={shareText} compact /> : null}
+          {showShare ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShareOpen((open) => !open)}
+              aria-expanded={shareOpen}
+              className={showBuy ? "" : "flex-1"}
+            >
+              <Share2 className="mr-1.5 h-4 w-4" /> {shareOpen ? "Hide Share" : "Share"}
+            </Button>
+          ) : null}
         </div>
+        {showShare && shareOpen ? (
+          <div className="border-t pt-2">
+            <ShareButtons url={shareUrl} text={shareText} compact />
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

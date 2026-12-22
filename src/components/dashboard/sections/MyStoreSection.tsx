@@ -60,6 +60,7 @@ import {
   uploadKudiCover,
   uploadKudiProductFile,
   updateFranchiseProduct,
+  updateOwnProductDetails,
   type StoreAnalytics,
 } from "@/lib/kudiplaceApi";
 
@@ -93,6 +94,12 @@ export function MyStoreSection() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<KudiProduct | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [editTitleDraft, setEditTitleDraft] = useState("");
+  const [editDescriptionDraft, setEditDescriptionDraft] = useState("");
+  const [editTypeDraft, setEditTypeDraft] = useState<ProductType>("ebook");
+  const [editCoverFile, setEditCoverFile] = useState<File | null>(null);
+  const [editCoverPreview, setEditCoverPreview] = useState("");
+  const [editProductFile, setEditProductFile] = useState<File | null>(null);
   const [priceNgnDraft, setPriceNgnDraft] = useState("");
   const [priceUsdDraft, setPriceUsdDraft] = useState("");
   const [commissionDraft, setCommissionDraft] = useState("30");
@@ -108,6 +115,8 @@ export function MyStoreSection() {
   const [productFile, setProductFile] = useState<File | null>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editCoverInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (searchParams.get("publish") !== "1") return;
@@ -253,19 +262,52 @@ export function MyStoreSection() {
     }
   };
 
+  const canEditPriceAndCommission = () =>
+    isAdmin ||
+    Boolean(
+      franchise?.expires_at &&
+        new Date(franchise.expires_at).getTime() > nowTick &&
+        (!franchise.starts_at || new Date(franchise.starts_at).getTime() <= nowTick),
+    );
+
+  const resetEditDrafts = () => {
+    setEditTitleDraft("");
+    setEditDescriptionDraft("");
+    setEditTypeDraft("ebook");
+    setEditCoverFile(null);
+    setEditCoverPreview("");
+    setEditProductFile(null);
+    if (editCoverInputRef.current) editCoverInputRef.current.value = "";
+    if (editFileInputRef.current) editFileInputRef.current.value = "";
+  };
+
   const openProductEditor = (product: KudiProduct) => {
     setEditingProduct(product);
+    setEditTitleDraft(product.title);
+    setEditDescriptionDraft(product.description ?? "");
+    setEditTypeDraft(product.product_type);
+    setEditCoverFile(null);
+    setEditCoverPreview("");
+    setEditProductFile(null);
+    if (editCoverInputRef.current) editCoverInputRef.current.value = "";
+    if (editFileInputRef.current) editFileInputRef.current.value = "";
     setPriceNgnDraft(String(product.base_price_ngn));
     setPriceUsdDraft(String(product.base_price_usd));
     setCommissionDraft(String(Math.round((product.franchise_commission_rate ?? 0.3) * 100)));
   };
 
   const handleUpdateProduct = async () => {
-    if (!editingProduct) return;
+    if (!editingProduct || !user) return;
+    if (!editTitleDraft.trim()) {
+      toast({ title: "Title required", description: "Enter a title for your product.", variant: "destructive" });
+      return;
+    }
+
+    const priceEditable = canEditPriceAndCommission();
     const priceNgn = Number(priceNgnDraft);
     const priceUsd = Number(priceUsdDraft);
     const commissionRate = Number(commissionDraft) / 100;
-    if (
+    if (priceEditable && (
       !Number.isFinite(priceNgn) ||
       priceNgn <= 0 ||
       !Number.isFinite(priceUsd) ||
@@ -273,7 +315,7 @@ export function MyStoreSection() {
       !Number.isFinite(commissionRate) ||
       commissionRate < 0 ||
       commissionRate > 1
-    ) {
+    )) {
       toast({
         title: "Check the listing values",
         description: "Both prices must be greater than zero and commission must be 0–100%.",
@@ -284,18 +326,46 @@ export function MyStoreSection() {
 
     setSavingProduct(true);
     try {
-      const updated = await updateFranchiseProduct(
-        editingProduct.id,
-        priceNgn,
-        priceUsd,
-        commissionRate,
-      );
+      let coverUrl: string | undefined = editingProduct.cover_url;
+      if (editCoverFile) coverUrl = await uploadKudiCover(user.id, editCoverFile);
+      let productFilePath: string | undefined = editingProduct.product_file_path;
+      let productFileName: string | undefined = editingProduct.product_file_name;
+      if (editProductFile) {
+        const uploaded = await uploadKudiProductFile(user.id, editProductFile);
+        productFilePath = uploaded.path;
+        productFileName = uploaded.name;
+      }
+
+      let updated = await updateOwnProductDetails(editingProduct.id, {
+        title: editTitleDraft.trim(),
+        description: editDescriptionDraft.trim(),
+        productType: editTypeDraft,
+        coverUrl,
+        productFilePath,
+        productFileName,
+      });
+
+      if (priceEditable) {
+        updated = await updateFranchiseProduct(
+          editingProduct.id,
+          priceNgn,
+          priceUsd,
+          commissionRate,
+        );
+      }
+
       setProducts((current) => current.map((product) => product.id === updated.id ? updated : product));
       setEditingProduct(null);
-      toast({ title: "Listing updated", description: "Your price and franchise commission are saved." });
+      resetEditDrafts();
+      toast({
+        title: "Product updated",
+        description: priceEditable
+          ? "Your product details, price and franchise commission are saved."
+          : "Your product details are saved.",
+      });
     } catch (error) {
       toast({
-        title: "Could not update listing",
+        title: "Could not update product",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
@@ -586,7 +656,7 @@ export function MyStoreSection() {
                 key={product.id}
                 product={product}
                 showOwner={false}
-                onEditListing={franchiseActive || isAdmin ? () => openProductEditor(product) : undefined}
+                onEditListing={() => openProductEditor(product)}
                 onDeleteListing={() => setDeletingProduct(product)}
               />
             ))}
@@ -741,37 +811,126 @@ export function MyStoreSection() {
       </Dialog>
 
       <Dialog open={Boolean(editingProduct)} onOpenChange={(open) => !open && setEditingProduct(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit franchise listing</DialogTitle>
+            <DialogTitle>Edit product</DialogTitle>
             <DialogDescription>
-              Active franchisees and administrators can adjust their own product prices and set a
-              product commission. Expired franchises use the standard{" "}
-              {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
+              Update your uploaded product details. Prices and franchise commission can only be
+              changed while your franchise is active (or by an administrator).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="font-medium">{editingProduct?.title}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="edit-price-ngn">Price in Naira (₦)</Label>
-                <Input id="edit-price-ngn" type="number" min="0.01" value={priceNgnDraft} onChange={(e) => setPriceNgnDraft(e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="edit-price-usd">Price in Dollars ($)</Label>
-                <Input id="edit-price-usd" type="number" min="0.01" step="0.01" value={priceUsdDraft} onChange={(e) => setPriceUsdDraft(e.target.value)} />
-              </div>
+            <div>
+              <Label htmlFor="edit-title">Product title *</Label>
+              <Input
+                id="edit-title"
+                value={editTitleDraft}
+                onChange={(e) => setEditTitleDraft(e.target.value)}
+              />
             </div>
             <div>
-              <Label htmlFor="edit-franchise-commission">Franchisee commission (%)</Label>
-              <Input id="edit-franchise-commission" type="number" min="0" max="100" step="1" value={commissionDraft} onChange={(e) => setCommissionDraft(e.target.value)} />
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editDescriptionDraft}
+                onChange={(e) => setEditDescriptionDraft(e.target.value)}
+              />
             </div>
+            <div>
+              <Label>Type</Label>
+              <Select value={editTypeDraft} onValueChange={(v) => setEditTypeDraft(v as ProductType)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ebook">{productTypeLabel("ebook")}</SelectItem>
+                  <SelectItem value="audiobook">{productTypeLabel("audiobook")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="edit-cover-file">Replace cover image (optional)</Label>
+              <Input
+                id="edit-cover-file"
+                ref={editCoverInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  setEditCoverFile(file);
+                  setEditCoverPreview(file ? URL.createObjectURL(file) : "");
+                }}
+              />
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <ImagePlus className="h-3.5 w-3.5" /> JPG, PNG or WebP, up to 8 MB.
+              </p>
+              {editCoverPreview ? (
+                <img
+                  src={editCoverPreview}
+                  alt="New cover preview"
+                  className="mt-2 h-28 w-auto rounded-md border object-cover"
+                />
+              ) : null}
+            </div>
+            <div>
+              <Label htmlFor="edit-product-file">Replace product file (optional)</Label>
+              <Input
+                id="edit-product-file"
+                ref={editFileInputRef}
+                type="file"
+                accept={
+                  editTypeDraft === "audiobook"
+                    ? "audio/*,.zip"
+                    : ".pdf,.epub,.docx,.zip"
+                }
+                onChange={(e) => setEditProductFile(e.target.files?.[0] ?? null)}
+              />
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <FileUp className="h-3.5 w-3.5" /> Leave empty to keep the current file ({editingProduct?.product_file_name ?? "none"}).
+              </p>
+              {editProductFile ? (
+                <p className="mt-1 text-xs font-medium">
+                  {editProductFile.name} ({(editProductFile.size / (1024 * 1024)).toFixed(2)} MB)
+                </p>
+              ) : null}
+            </div>
+            {canEditPriceAndCommission() ? (
+              <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Franchise pricing &amp; commission
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="edit-price-ngn">Price in Naira (₦)</Label>
+                    <Input id="edit-price-ngn" type="number" min="0.01" value={priceNgnDraft} onChange={(e) => setPriceNgnDraft(e.target.value)} />
+                  </div>
+                  <div>
+                    <Label htmlFor="edit-price-usd">Price in Dollars ($)</Label>
+                    <Input id="edit-price-usd" type="number" min="0.01" step="0.01" value={priceUsdDraft} onChange={(e) => setPriceUsdDraft(e.target.value)} />
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="edit-franchise-commission">Franchisee commission (%)</Label>
+                  <Input id="edit-franchise-commission" type="number" min="0" max="100" step="1" value={commissionDraft} onChange={(e) => setCommissionDraft(e.target.value)} />
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Pricing and franchise commission are locked until you have an active franchise.
+                Expired franchises use the standard {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
+              </p>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingProduct(null)} disabled={savingProduct}>Cancel</Button>
-            <Button onClick={handleUpdateProduct} disabled={savingProduct}>
+            <Button variant="outline" onClick={() => {
+              setEditingProduct(null);
+              resetEditDrafts();
+            }} disabled={savingProduct}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateProduct} disabled={savingProduct || !editTitleDraft.trim()}>
               {savingProduct ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Save listing
+              Save changes
             </Button>
           </DialogFooter>
         </DialogContent>

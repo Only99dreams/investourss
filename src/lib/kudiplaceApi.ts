@@ -267,6 +267,77 @@ export async function updateFranchiseProduct(
   return data as KudiProduct;
 }
 
+export async function updateOwnProductDetails(
+  productId: string,
+  input: {
+    title: string;
+    description?: string | null;
+    productType?: ProductType;
+    coverUrl?: string | null;
+    productFilePath?: string | null;
+    productFileName?: string | null;
+  },
+): Promise<KudiProduct> {
+  const { data, error } = await db.rpc("kudiplace_update_own_product_details", {
+    p_product_id: productId,
+    p_title: input.title,
+    p_description: input.description ?? null,
+    p_product_type: input.productType ?? null,
+    p_cover_url: input.coverUrl ?? null,
+    p_product_file_path: input.productFilePath ?? null,
+    p_product_file_name: input.productFileName ?? null,
+  });
+  if (error) throw error;
+  return data as KudiProduct;
+}
+
+export async function adminSetProductVisibility(
+  productId: string,
+  isPublished: boolean,
+): Promise<KudiProduct> {
+  const { data, error } = await db.rpc("kudiplace_admin_set_product_visibility", {
+    p_product_id: productId,
+    p_is_published: isPublished,
+  });
+  if (error) throw error;
+  return data as KudiProduct;
+}
+
+export async function adminDeleteProduct(product: KudiProduct): Promise<string[]> {
+  const { error } = await db.rpc("kudiplace_admin_delete_product", {
+    p_product_id: product.id,
+  });
+  if (error) throw error;
+
+  const cleanupErrors: string[] = [];
+  if (product.product_file_path) {
+    const { error: fileError } = await supabase.storage
+      .from(KUDI_PRODUCT_BUCKET)
+      .remove([product.product_file_path]);
+    if (fileError) cleanupErrors.push(fileError.message);
+  }
+
+  const coverPrefix = `/storage/v1/object/public/${KUDI_COVER_BUCKET}/`;
+  if (product.cover_url) {
+    try {
+      const coverUrl = new URL(product.cover_url);
+      if (coverUrl.pathname.includes(coverPrefix)) {
+        const path = decodeURIComponent(coverUrl.pathname.split(coverPrefix)[1]);
+        const { error: coverError } = await supabase.storage
+          .from(KUDI_COVER_BUCKET)
+          .remove([path]);
+        if (coverError) cleanupErrors.push(coverError.message);
+      }
+    } catch (error) {
+      cleanupErrors.push(
+        error instanceof Error ? error.message : "Could not clean up the product cover.",
+      );
+    }
+  }
+
+  return cleanupErrors;
+}
+
 export async function deleteStoreProduct(product: KudiProduct): Promise<string[]> {
   const { error } = await db.rpc("kudiplace_delete_product", {
     p_product_id: product.id,

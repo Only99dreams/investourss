@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Megaphone, RefreshCw, Store, TrendingUp, Wallet } from "lucide-react";
+import { Eye, EyeOff, Loader2, Megaphone, RefreshCw, Store, Trash2, TrendingUp, Wallet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import {
@@ -14,6 +22,8 @@ import {
   type MarketplaceOrder,
 } from "@/lib/kudiplace";
 import {
+  adminDeleteProduct,
+  adminSetProductVisibility,
   listAllFranchises,
   listAllOrders,
   listAllProducts,
@@ -32,6 +42,8 @@ export default function MarketplaceAdminTab() {
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [franchises, setFranchises] = useState<FranchiseSubscription[]>([]);
   const [users, setUsers] = useState<UserMap>(new Map());
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<KudiProduct | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +135,51 @@ export default function MarketplaceAdminTab() {
       });
     } finally {
       setPaying(false);
+    }
+  };
+
+  const handleToggleVisibility = async (product: KudiProduct) => {
+    setModeratingId(product.id);
+    try {
+      const updated = await adminSetProductVisibility(product.id, !product.is_published);
+      setProducts((current) => current.map((p) => p.id === updated.id ? updated : p));
+      toast({
+        title: updated.is_published ? "Product visible" : "Product hidden",
+        description: `${product.title} is now ${updated.is_published ? "live on" : "hidden from"} the marketplace.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not update visibility",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setModeratingId(null);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!confirmDelete) return;
+    setModeratingId(confirmDelete.id);
+    try {
+      const cleanupErrors = await adminDeleteProduct(confirmDelete);
+      setProducts((current) => current.filter((p) => p.id !== confirmDelete.id));
+      setConfirmDelete(null);
+      toast({
+        title: cleanupErrors.length ? "Product deleted with cleanup issue" : "Product deleted",
+        description: cleanupErrors.length
+          ? `The listing was deleted, but an uploaded file could not be removed: ${cleanupErrors.join("; ")}`
+          : `${confirmDelete.title} was removed from the marketplace.`,
+        variant: cleanupErrors.length ? "destructive" : "default",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not delete product",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setModeratingId(null);
     }
   };
 
@@ -300,12 +357,15 @@ export default function MarketplaceAdminTab() {
                       <TableHead className="text-right">Price ($)</TableHead>
                       <TableHead className="text-right">Sold</TableHead>
                       <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {products.map((p) => {
                       const sold = orders.filter((o) => o.product_id === p.id && o.status === "paid");
                       const revenue = sold.reduce((sum, o) => sum + Number(o.base_price ?? 0), 0);
+                      const busy = moderatingId === p.id;
                       return (
                         <TableRow key={p.id}>
                           <TableCell className="max-w-[180px] truncate font-medium">{p.title}</TableCell>
@@ -315,6 +375,36 @@ export default function MarketplaceAdminTab() {
                           <TableCell className="text-right">{formatKudiMoney(p.base_price_usd, "USD")}</TableCell>
                           <TableCell className="text-right">{sold.length}</TableCell>
                           <TableCell className="text-right">{revenue.toLocaleString()}</TableCell>
+                          <TableCell>
+                            <Badge variant={p.is_published ? "secondary" : "outline"}>
+                              {p.is_published ? "Live" : "Hidden"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => void handleToggleVisibility(p)}
+                                title={p.is_published ? "Hide product" : "Unhide product"}
+                              >
+                                {p.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                                <span className="ml-1">{p.is_published ? "Hide" : "Unhide"}</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => setConfirmDelete(p)}
+                                title="Delete product"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
                         </TableRow>
                       );
                     })}
@@ -375,6 +465,32 @@ export default function MarketplaceAdminTab() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={Boolean(confirmDelete)} onOpenChange={(open) => { if (!open && !moderatingId) setConfirmDelete(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this product?</DialogTitle>
+            <DialogDescription>
+              {confirmDelete?.title} will be permanently removed from the marketplace. Products with
+              pending or completed purchases cannot be deleted; hide them instead to keep purchase
+              history intact.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(null)} disabled={Boolean(moderatingId)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDeleteProduct()}
+              disabled={Boolean(moderatingId)}
+            >
+              {moderatingId ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+              Delete product
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

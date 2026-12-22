@@ -468,9 +468,9 @@ export default function PromoCodesTab() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Any franchise plan</SelectItem>
-                      <SelectItem value="ebooks">Ebooks Franchise - ₦60,000 promo price</SelectItem>
-                      <SelectItem value="audiobooks">Audiobooks Franchise - ₦180,000 promo price</SelectItem>
-                      <SelectItem value="complete">Complete Franchise - ₦540,000 promo price</SelectItem>
+                      <SelectItem value="ebooks">Ebooks Franchise</SelectItem>
+                      <SelectItem value="audiobooks">Audiobooks Franchise</SelectItem>
+                      <SelectItem value="complete">Complete Franchise</SelectItem>
                     </SelectContent>
                   </Select>
                   <p className="mt-1 text-xs text-muted-foreground">

@@ -31,6 +31,7 @@ import {
   hasActivePremium,
   hasMarketplaceAccess,
   listMarketplaceProducts,
+  listResellerProducts,
   saveMarkup,
 } from "@/lib/kudiplaceApi";
 
@@ -45,6 +46,7 @@ export function MarketplaceSection() {
   const [hasAccess, setHasAccess] = useState(false);
   const [hasPremium, setHasPremium] = useState(false);
   const [products, setProducts] = useState<KudiProduct[]>([]);
+  const [markedUpIds, setMarkedUpIds] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProductType | "all">("all");
   const [selected, setSelected] = useState<KudiProduct | null>(null);
@@ -59,12 +61,14 @@ export function MarketplaceSection() {
       const access = await hasMarketplaceAccess(user.id);
       setHasAccess(access);
       if (!access) return;
-      const [premium, rows] = await Promise.all([
+      const [premium, rows, markups] = await Promise.all([
         hasActivePremium(user.id),
         listMarketplaceProducts({ type: filter, search }),
+        listResellerProducts(user.id),
       ]);
       setHasPremium(premium);
       setProducts(rows);
+      setMarkedUpIds(new Set(markups.map((m) => m.product_id)));
     } catch (error) {
       toast({
         title: "Could not load the marketplace",
@@ -206,11 +210,16 @@ export function MarketplaceSection() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((product) => {
             const own = product.owner_id === user?.id;
+            const alreadyMarkedUp = markedUpIds.has(product.id);
             return (
               <div key={product.id} className="space-y-2">
                 <ProductCard product={product} showShare />
                 {own ? (
                   <p className="text-center text-xs text-muted-foreground">Your product</p>
+                ) : alreadyMarkedUp ? (
+                  <Button asChild variant="outline" size="sm" className="w-full">
+                    <Link to="/dashboard/my-store">Already in My Store</Link>
+                  </Button>
                 ) : hasPremium ? (
                   <Button variant="outline" size="sm" className="w-full" onClick={() => openMarkup(product)}>
                     <Tag className="mr-1.5 h-4 w-4" /> Markup &amp; Add to My Store
