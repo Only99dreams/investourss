@@ -1986,6 +1986,15 @@ export type Database = {
           composite_score: number
         }>
       }
+      get_kudiplace_franchise_referral_earnings: {
+        Args: Record<string, never>
+        Returns: Array<{
+          plan_code: string
+          currency: string
+          unit_sales: number
+          amount: number
+        }>
+      }
       clear_leaderboard: {
         Args: {
           p_admin_id: string

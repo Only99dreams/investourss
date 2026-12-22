@@ -230,7 +230,7 @@ const WalletsTab = () => {
                   <TableRow>
                     <TableHead>User</TableHead>
                     <TableHead>User Wallet (NGN)</TableHead>
-                    <TableHead>Gem Points</TableHead>
+                    <TableHead>Franchise Ad Allowance</TableHead>
                     <TableHead>USD Wallet</TableHead>
                     <TableHead>Updated At</TableHead>
                     <TableHead>Actions</TableHead>
@@ -254,7 +254,12 @@ const WalletsTab = () => {
                           </span>
                         </TableCell>
                         <TableCell>{formatMoney(Number(wallet.user_wallet_balance ?? 0), "NGN")}</TableCell>
-                        <TableCell>{Number(wallet.gem_points ?? 0).toLocaleString()}</TableCell>
+                        <TableCell>
+                          <div>{formatMoney(Number(wallet.franchise_ad_allowance_ngn_balance ?? 0), "NGN")}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatMoney(Number(wallet.franchise_ad_allowance_usd_balance ?? 0), "USD")}
+                          </div>
+                        </TableCell>
                         <TableCell>{formatMoney(Number(wallet.gfe_wallet_balance ?? 0), "USD")}</TableCell>
                         <TableCell>
                           {new Date(wallet.updated_at).toLocaleDateString()}
