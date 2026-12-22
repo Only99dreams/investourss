@@ -55,7 +55,7 @@ export function ShareButtons({ url, text, compact = false }: ShareButtonsProps) 
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${text}\n${url}`);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
       toast({ title: "Link copied", description: "Your referral link is ready to share." });

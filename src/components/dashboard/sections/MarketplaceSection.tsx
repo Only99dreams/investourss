@@ -157,7 +157,7 @@ export function MarketplaceSection() {
             )}
           </CardTitle>
           <CardDescription>
-            Share any product with your referral ID and earn{" "}
+            Share any product with your referral ID and earn affiliate commission.
             {Math.round(rates.affiliateCommission * 100)}% affiliate commission.
             {hasPremium
               ? " With your active premium plan, you can set a higher price and add a marked-up copy to your own store."
@@ -241,7 +241,7 @@ export function MarketplaceSection() {
               <div className="rounded-lg border bg-muted/40 p-3 text-sm">
                 <p className="font-medium">{selected.title}</p>
                 <p className="mt-1 text-muted-foreground">
-                  Marketplace price: {formatKudiMoney(kudiPrice(selected, type), type)}
+                  Publisher price: {formatKudiMoney(kudiPrice(selected, type), type)}
                 </p>
                 <p className="text-muted-foreground">
                   Buyer pays (without markup):{" "}
