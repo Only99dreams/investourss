@@ -25,6 +25,7 @@ interface ProductCardProps {
   reseller?: ResellerProduct | null;
   showShare?: boolean;
   showOwner?: boolean;
+  showBuy?: boolean;
   onEditListing?: () => void;
   onDeleteListing?: () => void;
 }
@@ -34,6 +35,7 @@ export function ProductCard({
   reseller,
   showShare = true,
   showOwner = true,
+  showBuy = true,
   onEditListing,
   onDeleteListing,
 }: ProductCardProps) {
@@ -133,11 +135,13 @@ export function ProductCard({
           ) : null}
         </div>
         <div className="pt-2 flex items-center gap-2">
-          <Button asChild size="sm" className="flex-1">
-            <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`}>
-              Buy Now
-            </Link>
-          </Button>
+          {showBuy ? (
+            <Button asChild size="sm" className="flex-1">
+              <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`}>
+                Buy Now
+              </Link>
+            </Button>
+          ) : null}
           {showShare ? <ShareButtons url={shareUrl} text={shareText} compact /> : null}
         </div>
       </CardContent>

@@ -600,7 +600,7 @@ export function MyStoreSection() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {markups.map((r) =>
               r.product ? (
-                <ProductCard key={r.id} product={r.product} reseller={r} showOwner={false} />
+                <ProductCard key={r.id} product={r.product} reseller={r} showOwner={false} showBuy={false} />
               ) : null,
             )}
           </div>
