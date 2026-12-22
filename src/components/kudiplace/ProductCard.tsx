@@ -132,11 +132,14 @@ export function ProductCard({
             </p>
           ) : null}
         </div>
-        {showShare ? (
-          <div className="pt-2">
-            <ShareButtons url={shareUrl} text={shareText} compact />
-          </div>
-        ) : null}
+        <div className="pt-2 flex items-center gap-2">
+          <Button asChild size="sm" className="flex-1">
+            <Link to={`/kudiplace/product/${product.id}${reseller ? `?reseller=${reseller.id}` : ""}`}>
+              Buy Now
+            </Link>
+          </Button>
+          {showShare ? <ShareButtons url={shareUrl} text={shareText} compact /> : null}
+        </div>
       </CardContent>
     </Card>
   );
