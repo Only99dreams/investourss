@@ -23,6 +23,8 @@ import { usePublicCommissionRates } from "@/hooks/usePublicCommissionRates";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import {
+  adminDeleteProduct,
+  adminSetProductVisibility,
   hasActivePremium,
   listMarketplaceProducts,
   listResellerProducts,
@@ -36,7 +38,7 @@ import {
 } from "@/lib/kudiplace";
 
 const KudiPlace = () => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { rates, error: ratesError } = usePublicCommissionRates();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -50,6 +52,8 @@ const KudiPlace = () => {
   const [priceNgn, setPriceNgn] = useState("");
   const [priceUsd, setPriceUsd] = useState("");
   const [saving, setSaving] = useState(false);
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<KudiProduct | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -135,6 +139,52 @@ const KudiPlace = () => {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleHideProduct = async (product: KudiProduct) => {
+    setModeratingId(product.id);
+    try {
+      await adminSetProductVisibility(product.id, false);
+      setProducts((current) => current.filter((p) => p.id !== product.id));
+      toast({
+        title: "Product hidden",
+        description: `${product.title} is now hidden from the marketplace.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not hide product",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setModeratingId(null);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!confirmDelete) return;
+    setModeratingId(confirmDelete.id);
+    try {
+      const cleanupErrors = await adminDeleteProduct(confirmDelete);
+      setProducts((current) => current.filter((p) => p.id !== confirmDelete.id));
+      const deleted = confirmDelete;
+      setConfirmDelete(null);
+      toast({
+        title: cleanupErrors.length ? "Product deleted with cleanup issue" : "Product deleted",
+        description: cleanupErrors.length
+          ? `${deleted.title} was deleted, but a file could not be removed: ${cleanupErrors.join("; ")}`
+          : `${deleted.title} was removed from the marketplace.`,
+        variant: cleanupErrors.length ? "destructive" : "default",
+      });
+    } catch (error) {
+      toast({
+        title: "Could not delete product",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setModeratingId(null);
     }
   };
 
@@ -286,6 +336,8 @@ const KudiPlace = () => {
                     onMarkup={own ? undefined : () => openMarkup(product)}
                     markupLabel={alreadyMarkedUp ? "In My Store" : undefined}
                     markupDisabled={alreadyMarkedUp}
+                    onToggleVisibility={isAdmin ? () => void handleHideProduct(product) : undefined}
+                    onDeleteListing={isAdmin ? () => setConfirmDelete(product) : undefined}
                   />
                 );
               })}
@@ -375,6 +427,35 @@ const KudiPlace = () => {
             <Button onClick={handleSave} disabled={saving || !priceNgn || !priceUsd}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Save to My Store
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(confirmDelete)} onOpenChange={(open) => { if (!open) setConfirmDelete(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete product?</DialogTitle>
+            <DialogDescription>
+              {confirmDelete
+                ? `This permanently deletes "${confirmDelete.title}" from the marketplace. Products with purchases cannot be deleted; hide them instead.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmDelete(null)}
+              disabled={Boolean(moderatingId)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDeleteProduct()}
+              disabled={Boolean(moderatingId)}
+            >
+              {moderatingId ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Delete product
             </Button>
           </DialogFooter>
         </DialogContent>

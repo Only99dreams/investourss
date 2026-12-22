@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Headphones, Pencil, Share2, Tag, Trash2 } from "lucide-react";
+import { BookOpen, Eye, EyeOff, Headphones, Pencil, Share2, Tag, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ interface ProductCardProps {
   franchiseSale?: boolean;
   onEditListing?: () => void;
   onDeleteListing?: () => void;
+  onToggleVisibility?: () => void;
+  isHidden?: boolean;
   onMarkup?: () => void;
   markupLabel?: string;
   markupDisabled?: boolean;
@@ -44,6 +46,8 @@ export function ProductCard({
   franchiseSale = false,
   onEditListing,
   onDeleteListing,
+  onToggleVisibility,
+  isHidden = false,
   onMarkup,
   markupLabel = "Markup & Add to My Store",
   markupDisabled = false,
@@ -115,8 +119,24 @@ export function ProductCard({
               <Tag className="mr-1 h-3 w-3" /> My Markup
             </Badge>
           ) : null}
-          {onEditListing || onDeleteListing ? (
+          {isHidden ? (
+            <Badge variant="destructive" className="text-[10px]">Hidden</Badge>
+          ) : null}
+          {onEditListing || onDeleteListing || onToggleVisibility ? (
             <div className="ml-auto flex gap-1">
+              {onToggleVisibility ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={onToggleVisibility}
+                  aria-label={`${isHidden ? "Unhide" : "Hide"} ${product.title}`}
+                  title={isHidden ? "Unhide product" : "Hide product"}
+                >
+                  {isHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </Button>
+              ) : null}
               {onEditListing ? (
                 <Button
                   type="button"
