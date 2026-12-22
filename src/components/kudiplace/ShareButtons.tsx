@@ -17,26 +17,28 @@ export function ShareButtons({ url, text, compact = false }: ShareButtonsProps) 
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
+  const message = text.includes(url) ? text : `${text}
+${url}`;
   const encodedUrl = encodeURIComponent(url);
-  const encodedText = encodeURIComponent(text);
+  const encodedText = encodeURIComponent(message);
 
   const links = [
     {
       label: "WhatsApp",
       icon: MessageCircle,
-      href: `https://wa.me/?text=${encodedText}%20${encodedUrl}`,
+      href: `https://wa.me/?text=${encodedText}`,
       className: "text-green-600",
     },
     {
       label: "X",
       icon: Twitter,
-      href: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text.replace(url, "").trim())}&url=${encodedUrl}`,
       className: "text-foreground",
     },
     {
       label: "Facebook",
       icon: Facebook,
-      href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodedText}`,
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodeURIComponent(text.replace(url, "").trim())}`,
       className: "text-blue-600",
     },
     {
@@ -48,7 +50,7 @@ export function ShareButtons({ url, text, compact = false }: ShareButtonsProps) 
     {
       label: "Telegram",
       icon: Send,
-      href: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
+      href: `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(text.replace(url, "").trim())}`,
       className: "text-sky-500",
     },
   ];
@@ -67,7 +69,8 @@ export function ShareButtons({ url, text, compact = false }: ShareButtonsProps) 
   const nativeShare = async () => {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title: "KudiPlace by Investours", text, url });
+        const shareText = text.includes(url) ? text.replace(url, "").trim() : text;
+        await navigator.share({ title: "KudiPlace by Investours", text: shareText, url });
         return;
       } catch {
         return;
