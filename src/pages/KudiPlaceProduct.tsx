@@ -349,7 +349,7 @@ const KudiPlaceProduct = () => {
               </Card>
             ) : null}
 
-            {paid || isAdmin ? null : ownProduct ? (
+            {ownProduct && !paid ? (
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
                   <span>This is your product.</span>
@@ -360,7 +360,9 @@ const KudiPlaceProduct = () => {
                   </Button>
                 </CardContent>
               </Card>
-            ) : order ? (
+            ) : null}
+
+            {paid ? null : order ? (
               <Card className="border-primary/30 shadow-sm">
                 <CardContent className="space-y-3 p-4">
                   <p className="text-sm font-medium">Complete your payment</p>
@@ -398,6 +400,9 @@ const KudiPlaceProduct = () => {
                 </Button>
                 {!user ? (
                   <p className="mt-2 text-center text-xs text-muted-foreground">You'll be asked to sign in to complete your purchase.</p>
+                ) : null}
+                {isAdmin ? (
+                  <p className="mt-2 text-center text-xs text-muted-foreground">Admin preview: buy button is visible for testing.</p>
                 ) : null}
               </div>
             )}
