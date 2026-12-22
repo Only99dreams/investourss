@@ -72,7 +72,11 @@ export function ProductCard({
         product.franchise_commission_rate,
       );
   const displayPrice = resellerSplit ? resellerSplit.final : (breakdown?.final ?? base);
-  const shareBaseUrl = productShareUrl(product.id, profile?.referral_code);
+  let shareBaseUrl = productShareUrl(product.id, profile?.referral_code);
+  if (reseller) {
+    const sep = shareBaseUrl.includes("?") ? "&" : "?";
+    shareBaseUrl += `${sep}reseller=${encodeURIComponent(reseller.id)}`;
+  }
   const isFranchiseLink = franchiseSale && Boolean(profile?.referral_code);
   const shareUrl = isFranchiseLink
     ? `${shareBaseUrl}${shareBaseUrl.includes("?") ? "&" : "?"}franchise_sale=1`

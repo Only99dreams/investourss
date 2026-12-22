@@ -181,7 +181,11 @@ const KudiPlaceProduct = () => {
   const ownProduct = user?.id === product.owner_id;
   const isResellerSale = Boolean(reseller);
   const Icon = product.product_type === "audiobook" ? Headphones : BookOpen;
-  const shareUrl = productShareUrl(product.id, profile?.referral_code ?? "");
+  let shareUrl = productShareUrl(product.id, profile?.referral_code ?? "");
+  if (reseller) {
+    const sep = shareUrl.includes("?") ? "&" : "?";
+    shareUrl += `${sep}reseller=${encodeURIComponent(reseller.id)}`;
+  }
   const shareText = productShareText(product, shareUrl);
 
   const handleBuy = async () => {
